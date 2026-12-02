@@ -7,6 +7,11 @@ import { type SpreadsheetPreview } from "@/lib/spreadsheet-parser"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { formatBytes } from "@/lib/utils"
+
+/** Format produced by the last conversion of a file. Captured per-file so
+ *  switching modes afterwards cannot relabel older output. */
+export type OutputFormat = "srt" | "ass" | "csv" | "xlsx" | "ytt"
 
 export interface QueuedFile {
     id: string
@@ -19,6 +24,7 @@ export interface QueuedFile {
     outputContent: string
     xlsxData?: Record<string, string | number>[]
     xlsxBuffer?: Uint8Array | null
+    outputFormat?: OutputFormat
     status: "pending_mapping" | "ready" | "converting" | "converted" | "error"
     error?: string
 }
@@ -29,14 +35,6 @@ interface FileDropzoneProps {
     onRemoveFile: (id: string) => void
     onMapFile: (id: string) => void
     onClear: () => void
-}
-
-function formatBytes(bytes: number): string {
-    if (bytes === 0) return "0 Bytes"
-    const k = 1024
-    const sizes = ["Bytes", "KB", "MB"]
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i]
 }
 
 export default function FileDropzone({ files, onFilesAdded, onRemoveFile, onMapFile, onClear }: FileDropzoneProps) {

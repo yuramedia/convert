@@ -4,7 +4,7 @@ import { Copy, Download, Check, FileCode, AlertCircle, Table2, Code, Pencil } fr
 import { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { type QueuedFile } from "./file-dropzone"
+import { type OutputFormat, type QueuedFile } from "./file-dropzone"
 import { parseSrtCues, parseSrtTimestamp, tryParseSrtTimestamp } from "@/lib/srt-parser"
 import { formatSrtTimestamp, writeSrt, type SrtEntry } from "@/lib/srt-writer"
 import { cn } from "@/lib/utils"
@@ -17,7 +17,6 @@ interface OutputPreviewProps {
     onDownloadCombined?: () => void
     onUpdateOutput?: (fileId: string, newContent: string) => void
     onUpdateXlsxData?: (fileId: string, newData: Record<string, string | number>[]) => void
-    outputFormat: "srt" | "ass" | "csv" | "xlsx" | "ytt"
 }
 
 // ─── Editable Cell Component ─────────────────────────────────────────────────
@@ -454,8 +453,7 @@ export default function OutputPreview({
     onDownloadAll,
     onDownloadCombined,
     onUpdateOutput,
-    onUpdateXlsxData,
-    outputFormat
+    onUpdateXlsxData
 }: OutputPreviewProps) {
     const [copied, setCopied] = useState(false)
     const [copyFailed, setCopyFailed] = useState(false)
@@ -477,6 +475,10 @@ export default function OutputPreview({
     const activeFile = useMemo(() => {
         return files.find(f => f.id === activePreviewId && f.status === "converted")
     }, [files, activePreviewId])
+
+    // Always derive the extension/MIME from the format that produced this
+    // output — the active conversion mode may have changed since then.
+    const outputFormat: OutputFormat = activeFile?.outputFormat ?? "srt"
 
     // Parse SRT output into entries for table view
     const srtEntries = useMemo((): SrtTableEntry[] => {

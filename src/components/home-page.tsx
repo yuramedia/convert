@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react"
 import { Layers, Info, Cpu, ShieldCheck } from "lucide-react"
-import FileDropzone, { type QueuedFile } from "@/components/file-dropzone"
+import FileDropzone, { type OutputFormat, type QueuedFile } from "@/components/file-dropzone"
 import ModeSelector, { type ConversionMode } from "@/components/mode-selector"
 import OptionsPanel from "@/components/options-panel"
 import OutputPreview from "@/components/output-preview"
@@ -179,6 +179,8 @@ export default function Home() {
 
         setIsConverting(true)
         await new Promise(resolve => setTimeout(resolve, 50))
+        // Freeze the format for this batch: the user may switch modes before downloading.
+        const outputFormat = getOutputFormat()
 
         try {
             // Load only the module required by the selected mode (bundle stays lean)
@@ -214,7 +216,8 @@ export default function Home() {
                             status: "converted" as const,
                             outputContent,
                             xlsxData,
-                            xlsxBuffer
+                            xlsxBuffer,
+                            outputFormat
                         }
                     } catch (err) {
                         console.error(`Conversion failed for ${file.name}:`, err)
@@ -298,8 +301,7 @@ export default function Home() {
 
         // Buffers are (re)generated at download time so table edits are always included
         let xlsxWriter: ((data: Record<string, string | number>[], name?: string) => Uint8Array) | null = null
-        const format = getOutputFormat()
-        if (format === "xlsx") {
+        if (convertedFiles.some(f => (f.outputFormat ?? "srt") === "xlsx")) {
             const { regenerateXlsxBuffer } = await import("@/lib/converters/xlsx-export")
             xlsxWriter = regenerateXlsxBuffer
         }
@@ -307,6 +309,8 @@ export default function Home() {
         convertedFiles.forEach((file, index) => {
             const timer = setTimeout(async () => {
                 try {
+                    // Derive from the conversion result, not the currently selected mode.
+                    const format = file.outputFormat ?? "srt"
                     let blob: Blob
 
                     if (format === "xlsx" && file.xlsxData && xlsxWriter) {
@@ -335,7 +339,7 @@ export default function Home() {
         })
     }
 
-    const getOutputFormat = () => {
+    const getOutputFormat = (): OutputFormat => {
         if (mode === "resample") return resampleOptions.outputFormat
         if (mode === "csv") return "csv"
         if (mode === "xlsx") return "xlsx"
@@ -488,7 +492,6 @@ export default function Home() {
                 onDownloadCombined={handleDownloadCombinedXlsx}
                 onUpdateOutput={handleUpdateOutput}
                 onUpdateXlsxData={handleUpdateXlsxData}
-                outputFormat={getOutputFormat()}
             />
 
             {/* Footer */}
