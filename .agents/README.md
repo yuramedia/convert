@@ -1,6 +1,8 @@
 # Yuuume ASS Converter — Agent Skills
 
-ASS/SSA subtitle conversion tool. Fully client-side, zero server. When working on this project, agents should consult:
+ASS/SSA/SRT subtitle converter and quality-check tool. Fully client-side, zero server. Built with Astro 7, React 19 islands, Tailwind CSS v4, and Bun. Outputs SRT, ASS, CSV, XLSX, and YouTube Timed Text (YTT).
 
-- `setup-project.md`: Stack (Astro 6 + React 19 + Tailwind v4 + Bun), commands, architecture, testing.
-- `convert-ass.md`: Core ASS parsing rules, tag overrides, and the 3 conversion modes.
+When working on this project, agents should consult:
+
+- `setup-project.md`: Stack, commands, architecture, bundle discipline, and testing.
+- `convert-ass.md`: Core ASS parsing rules, tag overrides, output modes, and QC behavior.

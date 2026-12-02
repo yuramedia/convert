@@ -8,3 +8,7 @@ Read the relevant guides before writing any code:
 - `.mcp.json` — Astro Docs MCP server for live docs
 
 Follow @.agents/ for project-specific rules.
+
+## App scope
+
+Fully client-side subtitle toolkit: ASS/SSA/SRT (and spreadsheet) input with six output modes — Normal SRT, Keep TS, Resample, CSV, Excel, and YouTube Timed Text (YTT) — plus a `/qc/` quality-check page. Keep pure logic in `src/lib/` and heavy dependencies behind dynamic imports.

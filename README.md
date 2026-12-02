@@ -1,30 +1,16 @@
-# ASS to SRT Subtitle Converter
+# Yuuume ASS Converter
 
-A modern web-based tool for converting Advanced SubStation Alpha (ASS) subtitle files to SubRip (SRT) format with multiple conversion modes and advanced options.
+A fully client-side, static subtitle toolkit for fansubbing workflows. Upload ASS/SSA/SRT subtitles (or a spreadsheet), pick an output mode, adjust the options, and download the result — nothing is uploaded to a server.
 
 ## Features
 
-- **Multiple Conversion Modes**:
-    - **Normal**: Standard strip with basic HTML tag removal
-    - **Keep TS**: Preserve all override tags for advanced formatting control
-    - **Resample**: Scale coordinate metrics for different video resolutions
-
-- **Advanced Options**:
-    - Customizable timing offset and scaling
-    - Frame gap detection and handling
-    - Support for `\\an` (alignment) tag injection
-    - Various timing adjustment modes
-
-- **User-Friendly Interface**:
-    - Drag-and-drop file upload
-    - Real-time preview of converted output
-    - Download converted files directly
-    - Responsive design with modern UI components
-
-- **High-Quality Standards**:
-    - Comprehensive test coverage for all converters
-    - Parse and validate ASS format files following libass conventions
-    - Support for complex ASS features (styles, effects, positioning)
+- **Six conversion modes**: Normal SRT, Keep TS, Resample, CSV, Excel (`.xlsx`), and YouTube Timed Text (`.ytt`).
+- **Spreadsheet import**: `.csv`, `.tsv`, `.xlsx`, `.xls`, `.txt` with auto-detected column mapping and optional per-episode splitting.
+- **Quality Check** page: SubtitleEdit-style rules with severity/category filters, selective auto-fixes, diff view, and fixed-file download.
+- **Editable preview**: edit SRT timecodes/text or spreadsheet cells directly, then download the updated file.
+- **Batch processing**: queue multiple files, download individually or as a combined Excel workbook.
+- **PWA**: service worker, manifest, installable icons, and cache-busting per deploy.
+- **High-quality standards**: strict TypeScript, lint/format tooling, and a comprehensive Vitest suite.
 
 ## Getting Started
 
@@ -35,151 +21,140 @@ A modern web-based tool for converting Advanced SubStation Alpha (ASS) subtitle 
 
 ### Installation
 
-1. Clone the repository:
-
 ```bash
 git clone https://github.com/yuramedia/convert
 cd convert
-```
-
-2. Install dependencies:
-
-```bash
 bun install
-# or alternatively:
-npm install
-yarn install
-pnpm install
+# or: npm install / yarn install / pnpm install
 ```
 
 ### Development
 
-Run the development server:
-
 ```bash
-bun run dev
-# or alternatively:
-npm run dev
-yarn dev
-pnpm dev
-```
-
-Open [http://localhost:4321](http://localhost:4321) in your browser to use the converter.
-
-### Build
-
-Build the project for production (generates static files):
-
-```bash
-bun run build
-# or: npm run build
-```
-
-Preview the production build locally:
-
-```bash
-bun start
-# or: npm start
+bun run dev     # dev server at http://localhost:4321
+bun run build   # static production build into dist/
+bun start       # preview the production build
 ```
 
 ## Usage
 
-1. **Upload a File**: Drag and drop an ASS subtitle file onto the upload area or click to select
-2. **Choose Conversion Mode**: Select from Normal, Keep TS, or Resample modes
-3. **Configure Options**: Adjust timing, scaling, or other conversion parameters as needed
-4. **Preview & Download**: Review the output preview and download the converted SRT file
+1. **Upload files**: drag and drop `.ass`, `.ssa`, `.srt`, or spreadsheet files onto the dropzone.
+2. **Map columns** (spreadsheets only): confirm the detected start/end/duration/text/actor/style/layer columns and whether the first row is a header. Multi-episode sheets are split automatically.
+3. **Choose a mode** and adjust its options.
+4. **Convert**, then review and optionally edit the output in the preview.
+5. **Download** the converted file(s), or a combined Excel workbook when using the Excel mode.
 
-## Conversion Modes
+## Conversion modes
 
-### Normal Mode
+| Mode | Output | Description |
+| --- | --- | --- |
+| Normal | `.srt` | Strips override tags; maps `\b`, `\i`, `\u`, `\s` to HTML. |
+| Keep TS | `.srt` | Preserves all ASS override tags verbatim for libass players (mpv/VLC), with `{\anN}` handling. |
+| Resample | `.ass` / `.srt` | Rescales coordinates, sizes, margins, drawings, and rotations from source to target `PlayRes`. |
+| CSV | `.csv` | Tabular export with configurable columns and timecode format. |
+| Excel | `.xlsx` | Styled workbook export; supports combined multi-episode sheets. |
+| YTT | `.ytt` | YouTube Timed Text (SRV3) XML with styling, positioning, karaoke, and YouTube workarounds. |
 
-Removes inline styling tags and converts to standard SRT format. Best for simple subtitle files that don't require complex formatting preservation.
+### Normal SRT
 
-### Keep TS Mode
+Converts basic ASS tags to HTML (`<b>`, `<i>`, `<u>`, `<s>`) and strips the rest. Handles `\N`/`\n`/`\h`, sign/typesetting detection (`stripSigns`, `uppercaseSigns`, `mergeSignLines`), alignment injection (`{\anN}`), and frame-gap / de-frame-gap timing adjustments. A YouTube-oriented preset is available.
 
-Preserves all ASS override tags (like `\c`, `\b`, `\i`, etc.) in the output. Useful when you need to maintain styling information in the converted file.
+### Keep TS
 
-### Resample Mode
+Keeps every `{}` override block exactly as authored, ensures an alignment tag is present, and orders signs before dialogue inside overlapping groups so dialogue renders on top in libass-based players.
 
-Scales subtitle positioning and coordinates based on video resolution changes. Use this when converting subtitles from one video resolution to another.
+### Resample TS
 
-## Project Structure
+Scales `\pos`, `\move`, `\org`, `\clip`, `\iclip`, `\fs`, `\bord`, `\shad`, margins, drawings, and — when the aspect ratio changes — rotations and `\fscx`. Uses each file's own `PlayResX/Y` when available, which makes mixed batch resampling safe. Outputs `.ass` or `.srt`.
+
+### CSV / Excel
+
+Exports No., Timecode In/Out, Duration, Name, Style, Layer, and Subtitle columns. Supports standard (`HH:MM:SS.mmm`) or SMPTE (`HH:MM:SS:FF`) timecodes with an FPS preset, optional HTML mapping, and sign stripping. Excel output includes styled headers, merged title rows, and safe sheet names.
+
+### YTT (YouTube subtitles)
+
+Generates `<timedtext format="3">` XML modeled on [YTSubConverter](https://github.com/arcusmaximus/YTSubConverter): bold/italic/underline, colors and transparency, background box, glow/shadow, font family and size mapping, alignment/`\pos`, frame-stepped `\move` snapshots, and karaoke `\k` spans. Also applies YouTube workarounds (off-white `#FEFEFE`, opacity capped at 254, dummy id=0 entries, zero-width space, dark-text overlay, italic prefetch).
+
+## Quality Check
+
+Open **Quality Check** in the app header to load an `.ass`, `.ssa`, or `.srt` file. The engine follows SubtitleEdit's default rule set across text, punctuation, timing, formatting, and casing. Issues can be filtered by severity/category, fixes can be excluded individually, diffs can be shown, and the result is downloaded as `_fixed.ass` or `_fixed.srt`.
+
+## Project structure
 
 ```
 src/
-├── pages/                        # Astro routing directory
-│   ├── index.astro               # Main converter page
-│   ├── about.astro               # About page
-│   └── 404.astro                 # 404 page
-├── layouts/                      # Astro layouts
-│   └── BaseLayout.astro          # Shared base layout
-├── styles/                       # CSS styles
-│   └── globals.css               # Global stylesheet with Tailwind v4
-├── components/                   # React components (rendered as Astro Islands)
-│   ├── home-page.tsx             # Interactive home page component
-│   ├── about-page.tsx            # Interactive about page component
-│   ├── file-dropzone.tsx         # File upload component
-│   ├── mode-selector.tsx         # Conversion mode selector
-│   ├── options-panel.tsx         # Options configuration
-│   ├── output-preview.tsx        # Output display
-│   └── ui/                       # UI component library (shadcn/ui based)
-├── lib/                          # Core conversion logic
-│   ├── ass-parser.ts             # ASS file parser
-│   ├── ass-writer.ts             # ASS file writer
-│   ├── srt-writer.ts             # SRT file writer
-│   ├── converters/               # Conversion implementations
-│   │   ├── normal-srt.ts
-│   │   ├── keep-ts.ts
-│   │   └── resample-ts.ts
-│   └── *.test.ts                 # Test files
+├── pages/                  # Astro routes: index, about, qc, 404
+├── layouts/                # BaseLayout.astro (metadata, PWA, service worker)
+├── styles/                 # globals.css (Tailwind v4 + shadcn theme)
+├── components/             # React islands
+│   ├── home-page.tsx       # Upload → convert → preview → download orchestration
+│   ├── qc-page.tsx         # Quality Check island
+│   ├── file-dropzone.tsx   # File queue + spreadsheet mapping entry
+│   ├── mode-selector.tsx   # Six conversion modes
+│   ├── options-panel.tsx   # Per-mode settings
+│   ├── output-preview.tsx  # Editable SRT/XLSX preview + downloads
+│   ├── column-mapper.tsx   # Spreadsheet column mapping
+│   └── ui/                 # shadcn/ui primitives
+└── lib/                    # Pure conversion logic (no React)
+    ├── ass-parser.ts       # ASS/SSA parser (libass conventions)
+    ├── ass-tags.ts         # Override tag tokenizer
+    ├── ass-writer.ts       # ASS writer for resample output
+    ├── srt-parser.ts       # SRT parser / HTML → ASS tags
+    ├── srt-writer.ts       # SRT formatter, dedupe, reindex
+    ├── qc-engine.ts        # QC rule runner and auto-fixes
+    ├── qc-rules.ts         # Rule catalog and defaults
+    ├── spreadsheet-parser.ts # XLSX/CSV → AssTrack, episode detection
+    ├── export-options.ts   # Shared option types/defaults and presets
+    ├── timecode.ts         # Time / SMPTE formatting
+    ├── ytt-writer.ts       # YTT XML serializer
+    ├── move-animation.ts   # Frame-stepped \move expansion
+    ├── utils.ts            # Small pure helpers
+    └── converters/         # One module per output format
+        ├── normal-srt.ts
+        ├── keep-ts.ts
+        ├── resample-ts.ts
+        ├── csv-export.ts
+        ├── xlsx-export.ts
+        └── ytt-export.ts
 ```
 
-## Available Scripts
+Pure TypeScript lives in `src/lib/`; React components only handle UI. Heavy modules (XLSX, YTT, spreadsheet parsing, QC engine) are dynamically imported at point-of-use to keep the initial bundle small.
 
-- `bun run dev` - Start development server
-- `bun run build` - Build for production
-- `bun start` - Start production server
-- `bun run lint` - Run linting checks
-- `bun run format` - Format code
-- `bun test` - Run test suite
+## Available scripts
 
-## Technologies Used
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `bun run dev` | `astro dev` | Development server |
+| `bun run build` | `astro build` | Static production build |
+| `bun start` | `astro preview` | Preview the build |
+| `bun run lint` | `oxlint` | Lint (used by CI) |
+| `bun run lint:eslint` | `eslint` | Secondary ESLint pass |
+| `bun run format` | `bun fmt .` | Format with oxfmt |
+| `bun run test` | `vitest run` | Test suite |
 
-- **Astro 7** - Modern web framework with static generation and partial hydration
-- **React 19** - UI library for interactive components (Islands)
-- **TypeScript** - Type-safe JavaScript
-- **Tailwind CSS v4** - Utility-first CSS framework
-- **shadcn/ui** - High-quality UI component library
-- **Vitest** - Unit testing framework
-- **Bun** - Fast JavaScript runtime and package manager
+CI also runs `bunx tsc --noEmit`. All checks must pass before a PR can be merged.
 
-## Testing
+## Technologies
 
-Run the test suite:
-
-```bash
-bun test
-# or: npm test
-```
-
-The project includes comprehensive tests for:
-
-- ASS parser and writer
-- SRT writer
-- All conversion modes
-- Tag handling and transformations
+- **Astro 7** — static generation with file-based routing and islands
+- **React 19** — interactive components (`client:load`)
+- **TypeScript** — strict mode
+- **Tailwind CSS v4** + **shadcn/ui** + **lucide-react** — styling and UI
+- **Vitest** — unit tests colocated with source files
+- **Bun** — runtime, package manager, and formatter driver
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit issues and pull requests to help improve the converter.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions — bug fixes, new formats, test coverage, and documentation — are welcome.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT — see [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-- Built with [Astro](https://astro.build/)
+- Built with [Astro](https://astro.build/) and [React](https://react.dev/)
 - UI components from [shadcn/ui](https://ui.shadcn.com/)
-- Icons from [Lucide React](https://lucide.dev/)
-- Follows [libass](https://github.com/libass/libass) ASS format conventions
+- Icons from [Lucide](https://lucide.dev/)
+- ASS parsing follows [libass](https://github.com/libass/libass) conventions
+- YTT output modeled on [YTSubConverter](https://github.com/arcusmaximus/YTSubConverter)

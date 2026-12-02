@@ -13,9 +13,23 @@
 - Tags are enclosed in `{...}` and prefixed with `\`.
 - Unknown text inside `{}` (not starting with `\`) is ignored (useful for comments).
 - Coordinate tags use parentheses: `\pos(x,y)`, `\move(x1,y1,x2,y2)`.
+- `\N` is a hard line break, `\n` a soft break, and `\h` a hard space.
+- Drawing modes (`\p1` and higher) contain vector commands rather than display text.
 
-## Modes
+## Output Modes
 
 1. **Normal SRT**: Converts basic tags (`\b`, `\i`, `\u`, `\s`) to HTML (`<b>`, etc.). Strips all other tags.
 2. **Keep TS**: Preserves ALL override tags (e.g., `{\pos(10,10)\c&HFFFFFF&}`) verbatim into the SRT output. Ensures `{\anN}` is present. Intended for libass players (like mpv) that can render ASS tags from SRT.
 3. **Resample TS**: Rescales all coordinate-based tags (`\pos`, `\clip`, `\fs`, `\bord`, margins) based on source vs target resolution (`PlayResX/Y`). Outputs `.ass` or `.srt`.
+4. **CSV / Excel**: Exports dialogue lines as tabular rows with timecodes, duration, actor, style, layer, and text. Uses `formatTimecode` (`HH:MM:SS.mmm` or SMPTE `HH:MM:SS:FF`).
+5. **YTT**: Converts styling, positioning, karaoke, and `\move` into YouTube Timed Text (SRV3) XML, modeled on [YTSubConverter](https://github.com/arcusmaximus/YTSubConverter).
+
+## Quality Check
+
+`qc-engine.ts` applies SubtitleEdit-style rules to an `AssTrack` and returns detected issues plus a cloned, fixed track. Text edits are applied outside `{...}` blocks so override tags are preserved. Only the first fixable issue per line is applied by the engine; the QC page mirrors this when applying selective fixes.
+
+## Other Conventions
+
+- Keep parsing/writing logic in `src/lib/` — pure TypeScript, no React.
+- Test files live next to source files and import from `"vitest"`.
+- The app is fully client-side and statically exported; never add API routes or server-side processing.
