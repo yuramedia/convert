@@ -5,6 +5,19 @@ export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs))
 }
 
+const BYTE_UNITS = ["Bytes", "KB", "MB", "GB", "TB"] as const
+
+/**
+ * Human-readable file size. Supports up to TB; larger values are clamped to
+ * the last unit instead of overflowing into `undefined`.
+ */
+export function formatBytes(bytes: number): string {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 Bytes"
+    const k = 1024
+    const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), BYTE_UNITS.length - 1)
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + BYTE_UNITS[i]
+}
+
 /**
  * 0-based column index → spreadsheet-style letters (0 → "A", 25 → "Z", 26 → "AA", …)
  */
