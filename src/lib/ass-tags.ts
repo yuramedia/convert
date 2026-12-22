@@ -66,8 +66,9 @@ export function tokenizeText(text: string): TextSegment[] {
 
     while (i < text.length) {
         if (text[i] === "{") {
-            // Find matching closing brace
-            const closeIdx = findClosingBrace(text, i)
+            // libass closes override blocks at the first '}' (strchr('}'));
+            // nested '{' inside a block does not increase depth.
+            const closeIdx = text.indexOf("}", i + 1)
             if (closeIdx < 0) {
                 // Unmatched brace — treat '{' as literal text and continue scanning
                 rawSegments.push({ type: "text", content: "{" })
@@ -113,21 +114,6 @@ export function tokenizeText(text: string): TextSegment[] {
     }
 
     return segments
-}
-
-/**
- * Find closing brace, handling nested parens in tags like \t(...)
- */
-function findClosingBrace(text: string, openIdx: number): number {
-    let depth = 0
-    for (let i = openIdx; i < text.length; i++) {
-        if (text[i] === "{") depth++
-        else if (text[i] === "}") {
-            depth--
-            if (depth === 0) return i
-        }
-    }
-    return -1
 }
 
 /**
@@ -350,23 +336,32 @@ export function convertTagsToHtml(
     let result = ""
     let inDrawing = false
     const openTags: string[] = []
+    // libass: a toggle tag with no argument (or an invalid numeric value)
+    // resets to the event's style, rather than always turning the attribute on.
+    const styleDefaults: Record<string, boolean> = {
+        b: !!initialStyle?.b,
+        i: !!initialStyle?.i,
+        u: !!initialStyle?.u,
+        s: !!initialStyle?.s
+    }
 
-    if (useHtmlTags && initialStyle) {
-        if (initialStyle.b) {
-            result += "<b>"
-            openTags.push("b")
+    if (useHtmlTags) {
+        for (const key of ["b", "i", "u", "s"]) {
+            if (styleDefaults[key]) {
+                result += HTML_MAPPABLE_TAGS[key].on
+                openTags.push(key)
+            }
         }
-        if (initialStyle.i) {
-            result += "<i>"
-            openTags.push("i")
-        }
-        if (initialStyle.u) {
-            result += "<u>"
-            openTags.push("u")
-        }
-        if (initialStyle.s) {
-            result += "<s>"
-            openTags.push("s")
+    }
+
+    const setToggle = (key: string, on: boolean): void => {
+        const idx = openTags.indexOf(key)
+        if (on && idx < 0) {
+            result += HTML_MAPPABLE_TAGS[key].on
+            openTags.push(key)
+        } else if (!on && idx >= 0) {
+            result += HTML_MAPPABLE_TAGS[key].off
+            openTags.splice(idx, 1)
         }
     }
 
@@ -380,29 +375,23 @@ export function convertTagsToHtml(
 
                 if (!useHtmlTags) continue
 
-                const htmlDef = HTML_MAPPABLE_TAGS[tag.name.toLowerCase()]
-                if (htmlDef) {
-                    let val: number
-                    if (tag.value === "") {
-                        // Tags like \i, \b, \u, \s without value are treated as "on" (1)
-                        val = 1
-                    } else {
-                        val = parseInt(tag.value, 10)
-                    }
+                const key = tag.name.toLowerCase()
+                if (!HTML_MAPPABLE_TAGS[key]) continue
 
-                    if (val === 1 || (tag.name.toLowerCase() === "b" && val > 1)) {
-                        if (!openTags.includes(tag.name.toLowerCase())) {
-                            result += htmlDef.on
-                            openTags.push(tag.name.toLowerCase())
-                        }
-                    } else if (val === 0) {
-                        const idx = openTags.lastIndexOf(tag.name.toLowerCase())
-                        if (idx >= 0) {
-                            result += htmlDef.off
-                            openTags.splice(idx, 1)
-                        }
-                    }
+                let on: boolean
+                const val = tag.value === "" ? Number.NaN : parseInt(tag.value, 10)
+                if (Number.isNaN(val)) {
+                    on = styleDefaults[key]
+                } else if (key === "b") {
+                    // libass: \b1 or weight >= 100 is bold, \b0 off,
+                    // 2..99 and negative values fall back to the style default.
+                    if (val === 1 || val >= 100) on = true
+                    else if (val === 0) on = false
+                    else on = styleDefaults.b
+                } else {
+                    on = val !== 0
                 }
+                setToggle(key, on)
             }
         } else if (seg.type === "text" && !inDrawing) {
             result += escapeHtml(seg.content)

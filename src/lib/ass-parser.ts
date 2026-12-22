@@ -99,7 +99,9 @@ const DEFAULT_SSA_EVENT_FORMAT = "Marked, Start, End, Style, Name, MarginL, Marg
  * (the "ms" variable in libass is actually centiseconds)
  */
 export function parseTimestamp(str: string): number {
-    const match = str.trim().match(/^(-?)(\d+):(\d{2}):(\d{2})\.(\d{2})$/)
+    // libass string2timecode: sscanf("%d:%d:%d.%d") with flexible digit counts;
+    // the fractional part is read as centiseconds (ms * 10).
+    const match = str.trim().match(/^(-?)(\d+):(\d+):(\d+)\.(\d+)$/)
     if (!match) return 0
     const sign = match[1] === "-" ? -1 : 1
     const h = parseInt(match[2], 10)
@@ -125,11 +127,40 @@ export function formatAssTimestamp(ms: number): string {
     return `${sign}${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`
 }
 
+// ─── Header integer & color helpers (libass parse_int_header / set_style_alpha) ──
+
+/**
+ * libass parse_int_header: accepts decimal, &H... or 0x... (base 16),
+ * reduced modulo 2^32 and returned as a signed int32.
+ */
+export function parseIntHeader(str: string): number {
+    const s = str.trim()
+    const hexMatch = s.match(/^(?:&h|0x)([0-9a-f]+)/i)
+    if (hexMatch) {
+        return (parseInt(hexMatch[1], 16) >>> 0) | 0
+    }
+    const decMatch = s.match(/^[-+]?\d+/)
+    if (!decMatch) return 0
+    return (parseInt(decMatch[0], 10) >>> 0) | 0
+}
+
+/** Replace the alpha byte of an ASS `&HAABBGGRR` color string. */
+function setColorAlpha(color: string, alpha: number): string {
+    const clamped = Math.max(0, Math.min(255, alpha))
+    const hex = color.replace(/^&H/i, "").replace(/&$/, "").padStart(8, "0")
+    return `&H${clamped.toString(16).toUpperCase().padStart(2, "0")}${hex.slice(2, 8).toUpperCase()}`
+}
+
+/** libass next_token: leading spaces are skipped, trailing spaces preserved. */
+function stripLeadingSpaces(str: string): string {
+    return str.replace(/^[ \t]+/, "")
+}
+
 // ─── Parse bool (libass parse_bool) ──────────────────────────────────────────
 
 function parseBool(str: string): boolean {
-    const s = str.trim().toLowerCase()
-    return s === "yes" || s === "1" || parseInt(s, 10) > 0
+    const s = stripLeadingSpaces(str).toLowerCase()
+    return s.startsWith("yes") || parseIntHeader(s) > 0
 }
 
 // ─── Parse Format line ───────────────────────────────────────────────────────
@@ -233,18 +264,20 @@ export function parseAss(content: string): AssTrack {
             continue
         }
 
-        // Parse by section
+        // Parse by section — preserve trailing spaces like libass 0.17.2
+        // (leading spaces were already skipped by next_token)
+        const lineContent = stripLeadingSpaces(line)
         const currentLower = currentSection.toLowerCase()
         switch (currentLower) {
             case "[script info]":
-                parseScriptInfoLine(trimmed, track)
+                parseScriptInfoLine(lineContent, track)
                 break
             case "[v4+ styles]":
             case "[v4 styles]":
-                parseStylesLine(trimmed, track)
+                parseStylesLine(lineContent, track)
                 break
             case "[events]":
-                parseEventsLine(trimmed, track)
+                parseEventsLine(lineContent, track)
                 break
             default:
                 if (currentRawSection) {
@@ -274,26 +307,28 @@ function parseScriptInfoLine(line: string, track: AssTrack): void {
     if (colonIdx < 0) return
 
     const key = line.substring(0, colonIdx).trim()
-    const value = line.substring(colonIdx + 1).trim()
+    const value = stripLeadingSpaces(line.substring(colonIdx + 1))
     const keyLower = key.toLowerCase()
 
     switch (keyLower) {
         case "title":
             track.scriptInfo.Title = value
             break
-        case "scripttype":
+        case "scripttype": {
             track.scriptInfo.ScriptType = value
-            if (value.toLowerCase().includes("v4.00+")) track.trackType = "ASS"
-            else if (value.toLowerCase().includes("v4.00")) track.trackType = "SSA"
+            // VSFilter/libass compat: leading 'v' optional, trailing spaces ignored
+            const typeMatch = value.trim().match(/^v?(4\.00)(\+)?$/i)
+            if (typeMatch) track.trackType = typeMatch[2] ? "ASS" : "SSA"
             break
+        }
         case "playresx":
-            track.scriptInfo.PlayResX = Math.max(0, parseInt(value, 10) || 0)
+            track.scriptInfo.PlayResX = Math.max(0, parseIntHeader(value))
             break
         case "playresy":
-            track.scriptInfo.PlayResY = Math.max(0, parseInt(value, 10) || 0)
+            track.scriptInfo.PlayResY = Math.max(0, parseIntHeader(value))
             break
         case "wrapstyle":
-            track.scriptInfo.WrapStyle = Math.max(0, Math.min(3, parseInt(value, 10) || 0))
+            track.scriptInfo.WrapStyle = Math.max(0, Math.min(3, parseIntHeader(value)))
             break
         case "scaledborderandshadow":
             track.scriptInfo.ScaledBorderAndShadow = parseBool(value)
@@ -302,16 +337,16 @@ function parseScriptInfoLine(line: string, track: AssTrack): void {
             track.scriptInfo.Timer = parseFloat(value) || 100.0
             break
         case "ycbcr matrix":
-            track.scriptInfo.YCbCrMatrix = value
+            track.scriptInfo.YCbCrMatrix = value.replace(/\s+$/, "")
             break
         case "kerning":
             track.scriptInfo.Kerning = parseBool(value)
             break
         case "layoutresx":
-            track.scriptInfo.LayoutResX = Math.max(0, parseInt(value, 10) || 0)
+            track.scriptInfo.LayoutResX = Math.max(0, parseIntHeader(value))
             break
         case "layoutresy":
-            track.scriptInfo.LayoutResY = Math.max(0, parseInt(value, 10) || 0)
+            track.scriptInfo.LayoutResY = Math.max(0, parseIntHeader(value))
             break
         default:
             // Store unknown script info fields safely (prototype pollution guard)
@@ -332,7 +367,7 @@ function parseStylesLine(line: string, track: AssTrack): void {
 
     if (!line.toLowerCase().startsWith("style:")) return
 
-    const content = line.substring(line.indexOf(":") + 1).trim()
+    const content = line.substring(line.indexOf(":") + 1)
     // Resolve effective format BEFORE splitting (a Style line may precede its Format line)
     const format =
         track.styleFormat.length > 0
@@ -342,45 +377,60 @@ function parseStylesLine(line: string, track: AssTrack): void {
               )
     const fields = splitFields(content, format.length)
 
+    // Keep original-cased keys in _raw for lossless roundtrip, plus a lowercase
+    // lookup for case-insensitive Format field names (libass ass_strcasecmp).
     const raw: Record<string, string> = {}
+    const lookup: Record<string, string> = {}
 
     for (let i = 0; i < format.length && i < fields.length; i++) {
         raw[format[i]] = fields[i]
+        lookup[format[i].toLowerCase()] = fields[i]
     }
 
-    // Leading asterisks stripped from Name (libass STARREDSTRVAL)
-    let name = raw["Name"] || "Default"
+    // Leading asterisks stripped from Name (libass STARREDSTRVAL); empty → Default
+    let name = lookup["name"] || "Default"
     while (name.startsWith("*")) name = name.slice(1)
+    if (!name) name = "Default"
 
-    const alignment = parseInt(raw["Alignment"] || "2", 10)
+    const alignment = parseIntHeader(lookup["alignment"] || "2")
 
     const style: AssStyle = {
         Name: name,
-        FontName: raw["Fontname"] || raw["FontName"] || "Arial",
-        FontSize: parseFloat(raw["Fontsize"] || raw["FontSize"] || "48"),
-        PrimaryColour: raw["PrimaryColour"] || "&H00FFFFFF",
-        SecondaryColour: raw["SecondaryColour"] || "&H000000FF",
-        OutlineColour: raw["OutlineColour"] || raw["TertiaryColour"] || "&H00000000",
-        BackColour: raw["BackColour"] || "&H00000000",
-        Bold: !!parseInt(raw["Bold"] || "0", 10),
-        Italic: !!parseInt(raw["Italic"] || "0", 10),
-        Underline: !!parseInt(raw["Underline"] || "0", 10),
-        StrikeOut: !!parseInt(raw["StrikeOut"] || raw["Strikeout"] || "0", 10),
-        ScaleX: Math.max(parseFloat(raw["ScaleX"] || "100"), 0),
-        ScaleY: Math.max(parseFloat(raw["ScaleY"] || "100"), 0),
-        Spacing: Math.max(parseFloat(raw["Spacing"] || "0"), 0),
-        Angle: parseFloat(raw["Angle"] || "0"),
-        BorderStyle: parseInt(raw["BorderStyle"] || "1", 10),
-        Outline: Math.max(parseFloat(raw["Outline"] || "2"), 0),
-        Shadow: Math.max(parseFloat(raw["Shadow"] || "2"), 0),
+        FontName: lookup["fontname"] || "Arial",
+        FontSize: parseFloat(lookup["fontsize"] || "48"),
+        PrimaryColour: lookup["primarycolour"] || "&H00FFFFFF",
+        SecondaryColour: lookup["secondarycolour"] || "&H000000FF",
+        OutlineColour: lookup["outlinecolour"] || lookup["tertiarycolour"] || "&H00000000",
+        BackColour: lookup["backcolour"] || "&H00000000",
+        Bold: !!parseIntHeader(lookup["bold"] || "0"),
+        Italic: !!parseIntHeader(lookup["italic"] || "0"),
+        Underline: !!parseIntHeader(lookup["underline"] || "0"),
+        StrikeOut: !!parseIntHeader(lookup["strikeout"] || "0"),
+        ScaleX: Math.max(parseFloat(lookup["scalex"] || "100"), 0),
+        ScaleY: Math.max(parseFloat(lookup["scaley"] || "100"), 0),
+        Spacing: Math.max(parseFloat(lookup["spacing"] || "0"), 0),
+        Angle: parseFloat(lookup["angle"] || "0"),
+        BorderStyle: parseIntHeader(lookup["borderstyle"] || "1"),
+        Outline: Math.max(parseFloat(lookup["outline"] || "2"), 0),
+        Shadow: Math.max(parseFloat(lookup["shadow"] || "2"), 0),
         Alignment: track.trackType === "SSA" ? ssaAlignmentToNumpad(alignment) : alignment,
-        MarginL: parseInt(raw["MarginL"] || "10", 10),
-        MarginR: parseInt(raw["MarginR"] || "10", 10),
-        MarginV: parseInt(raw["MarginV"] || "10", 10),
-        Encoding: parseInt(raw["Encoding"] || "1", 10),
-        Blur: parseFloat(raw["Blur"] || "0"),
-        Justify: parseInt(raw["Justify"] || "0", 10),
+        MarginL: parseIntHeader(lookup["marginl"] || "10"),
+        MarginR: parseIntHeader(lookup["marginr"] || "10"),
+        MarginV: parseIntHeader(lookup["marginv"] || "10"),
+        Encoding: parseIntHeader(lookup["encoding"] || "1"),
+        Blur: parseFloat(lookup["blur"] || "0"),
+        Justify: parseIntHeader(lookup["justify"] || "0"),
         _raw: raw
+    }
+
+    // SSA AlphaLevel: libass process_style applies it to Primary/Secondary/Outline
+    // and forces BackColour alpha to 0x80 (VSFilter compatibility).
+    if (lookup["alphalevel"] !== undefined) {
+        const alphaLevel = parseIntHeader(lookup["alphalevel"])
+        style.PrimaryColour = setColorAlpha(style.PrimaryColour, alphaLevel)
+        style.SecondaryColour = setColorAlpha(style.SecondaryColour, alphaLevel)
+        style.OutlineColour = setColorAlpha(style.OutlineColour, alphaLevel)
+        style.BackColour = setColorAlpha(style.BackColour, 0x80)
     }
 
     track.styles.push(style)
@@ -403,7 +453,7 @@ function parseEventsLine(line: string, track: AssTrack): void {
         return
     }
 
-    const content = line.substring(line.indexOf(":") + 1).trim()
+    const content = stripLeadingSpaces(line.substring(line.indexOf(":") + 1))
     const format =
         track.eventFormat.length > 0
             ? track.eventFormat
@@ -413,34 +463,36 @@ function parseEventsLine(line: string, track: AssTrack): void {
 
     // Text is always the last field and consumes everything remaining (including commas)
     const textFieldIndex = format.findIndex(f => f.toLowerCase() === "text")
-    const numFieldsBeforeText = textFieldIndex >= 0 ? textFieldIndex : format.length - 1
+    if (textFieldIndex < 0) return // libass: format without Text cannot produce an event
 
-    const fields = splitFieldsWithText(content, numFieldsBeforeText)
+    const fields = splitFieldsWithText(content, textFieldIndex)
+    // libass 0.17.0: discard completely invalid/incomplete events
+    if (fields.length <= textFieldIndex) return
 
-    const raw: Record<string, string> = {}
+    const lookup: Record<string, string> = {}
     for (let i = 0; i < format.length && i < fields.length; i++) {
-        raw[format[i]] = fields[i]
+        lookup[format[i].toLowerCase()] = fields[i]
     }
 
-    const startMs = parseTimestamp(raw["Start"] || "0:00:00.00")
-    const endMs = parseTimestamp(raw["End"] || "0:00:00.00")
+    const startMs = parseTimestamp(lookup["start"] || "0:00:00.00")
+    const endMs = parseTimestamp(lookup["end"] || "0:00:00.00")
 
     // Trim trailing whitespace from Text (libass behavior) and unescape HTML entity artifacts
-    let text = raw["Text"] || ""
+    let text = lookup["text"] || ""
     text = text.replace(/[\r\t ]+$/, "").replace(/&amp;/gi, "&")
 
     const event: AssEvent = {
         type: eventType,
         // SSA files use `Marked=0` (literal prefix); strip it before parsing (libass Marked= handling)
-        Layer: parseLayerField(raw["Layer"], raw["Marked"]),
+        Layer: parseLayerField(lookup["layer"], lookup["marked"]),
         Start: startMs,
         End: endMs,
-        Style: raw["Style"] || "Default",
-        Name: raw["Name"] || raw["Actor"] || "",
-        MarginL: parseInt(raw["MarginL"] || "0", 10),
-        MarginR: parseInt(raw["MarginR"] || "0", 10),
-        MarginV: parseInt(raw["MarginV"] || "0", 10),
-        Effect: raw["Effect"] || "",
+        Style: lookup["style"] || "Default",
+        Name: lookup["name"] || lookup["actor"] || "",
+        MarginL: parseIntHeader(lookup["marginl"] || "0"),
+        MarginR: parseIntHeader(lookup["marginr"] || "0"),
+        MarginV: parseIntHeader(lookup["marginv"] || "0"),
+        Effect: lookup["effect"] || "",
         Text: text
     }
 
@@ -452,9 +504,8 @@ function parseEventsLine(line: string, track: AssTrack): void {
 function parseLayerField(layer: string | undefined, marked: string | undefined): number {
     const value = layer ?? marked ?? ""
     // SSA stores "Marked=0"; strip the prefix like libass does
-    const normalized = value.startsWith("Marked=") ? value.slice("Marked=".length) : value
-    const parsed = parseInt(normalized, 10)
-    return Number.isFinite(parsed) ? parsed : 0
+    const normalized = value.replace(/^Marked=/i, "")
+    return parseIntHeader(normalized)
 }
 
 // ─── Field splitting utilities ───────────────────────────────────────────────
@@ -469,17 +520,17 @@ function splitFields(str: string, maxFields: number): string[] {
     for (let i = 0; i < maxFields - 1; i++) {
         const commaIdx = str.indexOf(",", start)
         if (commaIdx < 0) {
-            fields.push(str.substring(start).trim())
+            fields.push(stripLeadingSpaces(str.substring(start)))
             start = str.length
             break
         }
-        fields.push(str.substring(start, commaIdx).trim())
+        fields.push(stripLeadingSpaces(str.substring(start, commaIdx)))
         start = commaIdx + 1
     }
 
-    // Last field gets everything remaining
+    // Last field gets everything remaining; trailing spaces are preserved (libass 0.17.2)
     if (start < str.length) {
-        fields.push(str.substring(start).trim())
+        fields.push(stripLeadingSpaces(str.substring(start)))
     }
 
     return fields
@@ -495,10 +546,10 @@ function splitFieldsWithText(str: string, numFieldsBeforeText: number): string[]
     for (let i = 0; i < numFieldsBeforeText; i++) {
         const commaIdx = str.indexOf(",", start)
         if (commaIdx < 0) {
-            fields.push(str.substring(start).trim())
+            fields.push(stripLeadingSpaces(str.substring(start)))
             return fields
         }
-        fields.push(str.substring(start, commaIdx).trim())
+        fields.push(stripLeadingSpaces(str.substring(start, commaIdx)))
         start = commaIdx + 1
     }
 
