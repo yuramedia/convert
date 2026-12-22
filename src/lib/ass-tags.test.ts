@@ -47,11 +47,11 @@ describe("tokenizeText", () => {
         expect(segs[0].type).toBe("tags")
     })
 
-    it("handles unclosed braces safely without swallowing dialogue text", () => {
+    it("closes override blocks at the first '}' like libass", () => {
         const segs = tokenizeText("Hello {\\an8 world {\\b1}bold text")
         const text = stripTags(segs)
-        expect(text).toContain("world")
-        expect(text).toContain("bold text")
+        expect(text).toBe("Hello bold text")
+        expect(text).not.toContain("world")
     })
 
     it("handles nested parens in \\t()", () => {
@@ -291,5 +291,22 @@ describe("convertTagsToHtml", () => {
         expect(convertTagsToHtml("A & B < C > D")).toBe("A & B &lt; C &gt; D")
         expect(convertTagsToHtml("Findbp & Yosua Adi")).toBe("Findbp & Yosua Adi")
         expect(convertTagsToHtml("Findbp &amp; Yosua Adi")).toBe("Findbp & Yosua Adi")
+    })
+
+    it("closes override blocks at the first '}' (#26)", () => {
+        expect(convertTagsToHtml("{\\b1{oops}Tail")).toBe("<b>Tail</b>")
+        expect(convertTagsToHtml("{\\pos(10,20){x}World")).toBe("World")
+    })
+
+    it("resets valueless toggle tags to style defaults (#27)", () => {
+        expect(convertTagsToHtml("{\\b1}Bold{\\b}Normal")).toBe("<b>Bold</b>Normal")
+        expect(convertTagsToHtml("{\\i1}Italic{\\i}Plain")).toBe("<i>Italic</i>Plain")
+        expect(convertTagsToHtml("{\\b1}Bold{\\b}Normal", true, { b: true })).toBe("<b>BoldNormal</b>")
+    })
+
+    it("does not treat \\b2..99 as bold and resets to style (#27)", () => {
+        expect(convertTagsToHtml("{\\b2}text{\\b0}")).toBe("text")
+        expect(convertTagsToHtml("{\\b1}Bold{\\b50}Style", true, { b: true })).toBe("<b>BoldStyle</b>")
+        expect(convertTagsToHtml("{\\b700}Weight{\\b0}")).toBe("<b>Weight</b>")
     })
 })
