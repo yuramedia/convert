@@ -195,7 +195,7 @@ export default function QcPage() {
         if (!result || !file) return
 
         // Apply only non-excluded fixes
-        const fixedTrack = applySelectiveFixes(file.track, result.issues, excludedIssues)
+        const fixedTrack = await applySelectiveFixes(file.track, result.issues, excludedIssues, options)
         let output: string
         let ext: string
 
@@ -228,7 +228,7 @@ export default function QcPage() {
         a.click()
         document.body.removeChild(a)
         URL.revokeObjectURL(url)
-    }, [result, file, excludedIssues])
+    }, [result, file, excludedIssues, options])
 
     // ─── Filtered issues ─────────────────────────────────────────────────────
 
@@ -831,7 +831,15 @@ function displayText(text: string): string {
  * Apply selective fixes based on excluded issue IDs.
  * Returns a new cloned track with only non-excluded auto-fixes applied.
  */
-function applySelectiveFixes(originalTrack: AssTrack, issues: QcIssue[], excluded: Set<string>): AssTrack {
+async function applySelectiveFixes(
+    originalTrack: AssTrack,
+    issues: QcIssue[],
+    excluded: Set<string>,
+    options: QcOptions
+): Promise<AssTrack> {
+    // Loaded on demand — avoids pulling the QC engine into the initial island bundle.
+    const { checkEventRules } = await import("@/lib/qc-engine")
+
     // Deep clone the track
     const track: AssTrack = {
         ...originalTrack,
@@ -843,24 +851,37 @@ function applySelectiveFixes(originalTrack: AssTrack, issues: QcIssue[], exclude
         rawSections: originalTrack.rawSections.map(s => ({ ...s, lines: [...s.lines] }))
     }
 
+    const candidateLines = new Set(
+        issues.filter(issue => issue.fixed !== null && !excluded.has(issue.id)).map(issue => issue.lineIndex)
+    )
     const indicesToRemove = new Set<number>()
-    const linesWithAppliedFix = new Set<number>()
+    const MAX_FIX_PASSES = 10
 
-    // Apply non-excluded fixes.
-    // Mirrors the engine: each issue's `fixed` was computed against the ORIGINAL
-    // line, so only the first reported fix per line can be applied safely.
-    for (const issue of issues) {
-        if (issue.fixed === null) continue
-        if (excluded.has(issue.id)) continue
+    // Re-evaluate each line after every fix so multiple non-excluded fixes
+    // can land without overwriting each other's stale text.
+    for (const lineIndex of candidateLines) {
+        const event = track.events[lineIndex]
+        if (!event || event.type !== "Dialogue") continue
+        let currentText = event.Text
+        let shouldRemove = false
 
-        if (issue.ruleId === "remove-empty-lines" && issue.fixed === "") {
-            indicesToRemove.add(issue.lineIndex)
-        } else if (!linesWithAppliedFix.has(issue.lineIndex)) {
-            track.events[issue.lineIndex] = {
-                ...track.events[issue.lineIndex],
-                Text: issue.fixed
+        for (let pass = 0; pass < MAX_FIX_PASSES; pass++) {
+            const probe = { ...event, Text: currentText }
+            const nextFix = checkEventRules(probe, lineIndex, options).find(
+                issue => issue.fixed !== null && !excluded.has(issue.id)
+            )
+            if (!nextFix) break
+
+            if (nextFix.ruleId === "remove-empty-lines" && nextFix.fixed === "") {
+                shouldRemove = true
+                break
             }
-            linesWithAppliedFix.add(issue.lineIndex)
+            currentText = nextFix.fixed!
+        }
+
+        if (shouldRemove) indicesToRemove.add(lineIndex)
+        else if (currentText !== event.Text) {
+            track.events[lineIndex] = { ...event, Text: currentText }
         }
     }
 

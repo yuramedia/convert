@@ -408,3 +408,30 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\fs+20}Bigger{\\fs-10}Smalle
         expect(res).not.toContain("\\fs13.33")
     })
 })
+
+describe("invalid drawing clip validation (#32)", () => {
+    it("does not rescale invalid vector clip commands", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\clip(1,l 100 200 300 400)}Bad clip
+`
+        const res = convertResampleTs(parseAss(ass), {
+            sourceWidth: 1280,
+            sourceHeight: 720,
+            targetWidth: 1920,
+            targetHeight: 1080,
+            outputFormat: "ass"
+        })
+        expect(res).toContain("\\clip(1,l 100 200 300 400)")
+        expect(res).not.toContain("l 150 300 450 600")
+    })
+})

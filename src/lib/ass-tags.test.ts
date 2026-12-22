@@ -6,6 +6,7 @@ import {
     parseClip,
     formatCoords,
     hasDrawingCommand,
+    isValidDrawingCommands,
     stripTags,
     convertTagsToHtml
 } from "./ass-tags"
@@ -291,5 +292,18 @@ describe("convertTagsToHtml", () => {
         expect(convertTagsToHtml("A & B < C > D")).toBe("A & B &lt; C &gt; D")
         expect(convertTagsToHtml("Findbp & Yosua Adi")).toBe("Findbp & Yosua Adi")
         expect(convertTagsToHtml("Findbp &amp; Yosua Adi")).toBe("Findbp & Yosua Adi")
+    })
+})
+
+describe("isValidDrawingCommands (#32)", () => {
+    it("accepts valid vector drawings", () => {
+        expect(isValidDrawingCommands("m 0 0 l 100 0 100 100 0 100")).toBe(true)
+        expect(isValidDrawingCommands("m 0 0 b 10 20 30 40 50 60 c")).toBe(true)
+    })
+
+    it("rejects drawings that do not start with a valid m command", () => {
+        expect(isValidDrawingCommands("l 100 0")).toBe(false)
+        expect(isValidDrawingCommands("m 10 l 20 30")).toBe(false)
+        expect(isValidDrawingCommands("x 1 2")).toBe(false)
     })
 })

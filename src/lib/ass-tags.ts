@@ -299,6 +299,34 @@ export function parseClip(
 }
 
 /**
+ * libass 0.17.2 drawing validation: a vector drawing must start with a valid
+ * `m` command, and every command must be followed by the expected number of
+ * coordinate pairs (implicit extra pairs allowed after l/b/s/p).
+ */
+export function isValidDrawingCommands(commands: string): boolean {
+    const tokens = commands.trim().match(/[a-z]|[-+]?(?:\d+\.?\d*|\.\d+)/gi)
+    if (!tokens || tokens.length === 0) return false
+    const isCmd = (t: string) => /^[a-z]$/i.test(t)
+    if (tokens[0].toLowerCase() !== "m") return false
+
+    const minPairs: Record<string, number> = { m: 1, n: 1, l: 1, b: 3, s: 3, p: 1, c: 0 }
+    let i = 0
+    while (i < tokens.length) {
+        if (!isCmd(tokens[i])) return false
+        const cmd = tokens[i++].toLowerCase()
+        const required = minPairs[cmd]
+        if (required === undefined) return false
+        let pairs = 0
+        while (i + 1 < tokens.length && !isCmd(tokens[i]) && !isCmd(tokens[i + 1])) {
+            i += 2
+            pairs++
+        }
+        if (pairs < required) return false
+    }
+    return true
+}
+
+/**
  * Format coordinates back to parenthesized string
  */
 export function formatCoords(coords: number[]): string {

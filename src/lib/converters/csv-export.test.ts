@@ -221,4 +221,18 @@ Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0000,0000,0000,,{\\p1}m 0 0 l 100 0 1
         // Event 2: 4.00s -> 6.00s (at 24fps: 00:00:04:00, 00:00:06:00, dur 00:00:02:00)
         expect(lines[2]).toBe("2,00:00:04:00,00:00:06:00,00:00:02:00")
     })
+
+    it("keeps trailing \\h non-breaking spaces (#32)", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello\\h
+`
+        const csv = convertToCsv(parseAss(ass), { ...DEFAULT_CSV_OPTIONS, useHtmlTags: false })
+        expect(csv).toContain("Hello\u00A0")
+    })
 })
