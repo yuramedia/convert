@@ -425,8 +425,8 @@ function parseStylesLine(line: string, track: AssTrack): void {
 
     // SSA AlphaLevel: libass process_style applies it to Primary/Secondary/Outline
     // and forces BackColour alpha to 0x80 (VSFilter compatibility).
-    if (lookup["alphal evel"] !== undefined || lookup["alphalevel"] !== undefined) {
-        const alphaLevel = parseIntHeader(lookup["alphal evel"] ?? lookup["alphalevel"] ?? "0")
+    if (lookup["alphalevel"] !== undefined) {
+        const alphaLevel = parseIntHeader(lookup["alphalevel"])
         style.PrimaryColour = setColorAlpha(style.PrimaryColour, alphaLevel)
         style.SecondaryColour = setColorAlpha(style.SecondaryColour, alphaLevel)
         style.OutlineColour = setColorAlpha(style.OutlineColour, alphaLevel)
