@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect } from "bun:test"
 import { parseAss } from "../ass-parser"
 import { convertToCsv, DEFAULT_CSV_OPTIONS } from "./csv-export"
 

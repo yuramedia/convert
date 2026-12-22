@@ -5,18 +5,18 @@
 - Astro 7 (static output, file-based routing)
 - React 19 (as Astro islands via `@astrojs/react`)
 - TailwindCSS v4 with shadcn/ui primitives
-- TypeScript strict, Bun runtime
-- Vitest for tests; oxlint/oxfmt for lint and formatting
+- TypeScript strict, Bun 1.5 built-in toolkit (`bun check`, `bun lint`, `bun fmt`, `bun test`)
+- CI and deploy workflows use `bun-version: latest` — never pin a Bun version
 
 ## Commands
 
 - Dev Server: `bun run dev`
 - Build: `bun run build`
 - Preview: `bun start`
-- Test: `bun run test` (vitest)
-- Type check: `bunx tsc --noEmit`
-- Lint: `bun run lint` (oxlint), `bun run lint:eslint` (secondary)
-- Format: `bun run format` (oxfmt)
+- Test: `bun run test` (`bun test`, Vitest-compatible)
+- Type check: `bun run typecheck` (`bun check`)
+- Lint: `bun run lint` (`bun lint`, reads `.oxlintrc.json`), `bun run lint:eslint` (secondary)
+- Format: `bun run format` (`bun fmt`, reads `.oxfmtrc.json`)
 
 ## Architecture
 
@@ -33,7 +33,7 @@
 
 ## Testing
 
-- Test runner: **Vitest** (`bun run test` / `vitest run`)
+- Test runner: **Bun's built-in `bun test`** (Vitest-compatible API; no separate Vitest install or config)
 - All test files are in `src/lib/**/*.test.ts`, colocated with their source files
-- Tests import from `"vitest"` — do NOT use Bun's native test runner
-- CI runs lint, type check, tests, and build on every pull request
+- Tests import from `"bun:test"`; `tsconfig.json` includes `"types": ["bun", "node"]`
+- CI runs `bun run lint`, `bun run typecheck`, `bun run test`, and `bun run build` on every pull request

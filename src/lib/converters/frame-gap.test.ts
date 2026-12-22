@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect } from "bun:test"
 import { convertNormalSrt } from "./normal-srt"
 import { parseAss } from "../ass-parser"
 

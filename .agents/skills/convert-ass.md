@@ -31,5 +31,5 @@
 ## Other Conventions
 
 - Keep parsing/writing logic in `src/lib/` — pure TypeScript, no React.
-- Test files live next to source files and import from `"vitest"`.
+- Test files live next to source files, import from `"bun:test"`, and run with `bun test`.
 - The app is fully client-side and statically exported; never add API routes or server-side processing.

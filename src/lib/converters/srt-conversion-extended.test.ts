@@ -4,7 +4,7 @@
  *
  * Pairs with ass-tags-extended.test.ts which tests the tokenizer in isolation.
  */
-import { describe, it, expect } from "vitest"
+import { describe, it, expect } from "bun:test"
 import { parseAss } from "../ass-parser"
 import { convertNormalSrt } from "./normal-srt"
 import { convertKeepTs } from "./keep-ts"

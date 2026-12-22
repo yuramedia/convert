@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect } from "bun:test"
 import { runQualityCheck, stripOverrideTags, DEFAULT_QC_OPTIONS, type QcOptions } from "./qc-engine"
 import { type AssTrack, type AssEvent } from "./ass-parser"
 
