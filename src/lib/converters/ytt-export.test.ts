@@ -506,4 +506,28 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         expect(xml).toContain('fo="254"')
         expect(xml).not.toContain('fo="127"')
     })
+
+    it("resets \\1a to style alpha even when a color override is active", () => {
+        const ass = baseHeader.replace("&H00FFFFFF,", "&H80FFFFFF,")
+        const xml = convertToYtt(
+            parseAss(ass + "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\1c&HFF0000&\\1a}After\n")
+        )
+        expect(xml).toContain('fc="#0000FF"')
+        expect(xml).toContain('fo="127"')
+    })
+
+    it("resets valueless \\b/\\i/\\u to style defaults (#27)", () => {
+        const xml = convertToYtt(
+            parseAss(
+                baseHeader + "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\b1\\i1\\u1}BOLD{\\b\\i\\u}Plain\n"
+            ),
+            { useOffWhite: false }
+        )
+        expect(penForText(xml, "BOLD")).toContain('b="1"')
+        expect(penForText(xml, "BOLD")).toContain('i="1"')
+        expect(penForText(xml, "BOLD")).toContain('u="1"')
+        expect(penForText(xml, "Plain")).not.toContain('b="1"')
+        expect(penForText(xml, "Plain")).not.toContain('i="1"')
+        expect(penForText(xml, "Plain")).not.toContain('u="1"')
+    })
 })

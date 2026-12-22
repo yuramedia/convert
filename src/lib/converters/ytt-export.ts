@@ -547,20 +547,18 @@ function parseEventContent(
                 } else if (name === "ytsur") {
                     currentOffset = 1
                 } else if (name === "b") {
+                    // AssBoldTagHandler: empty arg or values other than 0/1 reset to style
                     if (val === "0") currentBold = false
-                    else if (val === "1" || (val === "" && tag.raw === "\\b")) currentBold = true
-                    else {
-                        const w = parseInt(val, 10)
-                        currentBold = !isNaN(w) && w > 0
-                    }
+                    else if (val === "1") currentBold = true
+                    else currentBold = activeStyle.Bold
                 } else if (name === "i") {
                     if (val === "0") currentItalic = false
-                    else if (val === "1" || (val === "" && tag.raw === "\\i")) currentItalic = true
-                    else currentItalic = val !== "0" && val !== ""
+                    else if (val === "1") currentItalic = true
+                    else currentItalic = activeStyle.Italic
                 } else if (name === "u") {
                     if (val === "0") currentUnderline = false
-                    else if (val === "1" || (val === "" && tag.raw === "\\u")) currentUnderline = true
-                    else currentUnderline = val !== "0" && val !== ""
+                    else if (val === "1") currentUnderline = true
+                    else currentUnderline = activeStyle.Underline
                 } else if (name === "c" || name === "1c") {
                     // YTSubConverter preserves the active alpha byte when changing color
                     currentColor = val.length > 0 ? val : activeStyle.PrimaryColour
@@ -569,11 +567,16 @@ function parseEventContent(
                 } else if (name === "4c") {
                     currentBackColor = val.length > 0 ? val : activeStyle.BackColour
                 } else if (name === "1a") {
-                    currentForeAlpha = val.length > 0 ? parseAssAlpha(val) : undefined
+                    // AssForeAlphaTagHandler: empty arg resets to style alpha even
+                    // when \1c is currently overriding the color.
+                    currentForeAlpha =
+                        val.length > 0 ? parseAssAlpha(val) : parseAssColor(activeStyle.PrimaryColour, false).opacity
                 } else if (name === "3a") {
-                    currentOutlineAlpha = val.length > 0 ? parseAssAlpha(val) : undefined
+                    currentOutlineAlpha =
+                        val.length > 0 ? parseAssAlpha(val) : parseAssColor(activeStyle.OutlineColour, false).opacity
                 } else if (name === "4a") {
-                    currentBackAlpha = val.length > 0 ? parseAssAlpha(val) : undefined
+                    currentBackAlpha =
+                        val.length > 0 ? parseAssAlpha(val) : parseAssColor(activeStyle.BackColour, false).opacity
                 } else if (name === "an") {
                     const parsedAn = parseInt(val, 10)
                     if (parsedAn >= 1 && parsedAn <= 9) {
