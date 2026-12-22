@@ -894,3 +894,27 @@ Dialogue: 20,0:03:37.66,0:03:41.74,Default,,0,0,0,,{\\\\i1}Ujung Jepang paling b
         expect(srt).not.toContain("<b>JALUR KERETA</b>")
     })
 })
+
+describe("SSA \\a alignment (#28)", () => {
+    it("maps SSA 1-11 alignment tags to numpad \\an", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\a5}TopLeft
+Dialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,{\\a7}TopRight
+Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,{\\a11}MiddleRight
+Dialogue: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,{\\a4}Quirk
+`
+        const srt = convertNormalSrt(parseAss(ass), { keepAlignment: true })
+        expect(srt).toContain("{\\an7}TopLeft")
+        expect(srt).toContain("{\\an9}TopRight")
+        expect(srt).toContain("{\\an6}MiddleRight")
+        expect(srt).toContain("{\\an7}Quirk")
+    })
+})

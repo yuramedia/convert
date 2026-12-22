@@ -79,7 +79,18 @@ export const YOUTUBE_SRT_PRESET: Partial<NormalSrtOptions> = {
 }
 
 const SIGN_TAGS = new Set(["pos", "move", "clip", "iclip"])
-const ALIGN_TAGS = new Set(["an", "a"])
+
+/**
+ * libass ass_parse.c: \a uses SSA alignment 1-11 (with 4/8 treated like 5),
+ * while \an uses numpad alignment 1-9.
+ */
+function ssaTagAlignmentToNumpad(val: number): number | null {
+    if (val >= 1 && val <= 3) return val
+    if (val === 4 || val === 8) return 7
+    if (val >= 5 && val <= 7) return val + 2
+    if (val >= 9 && val <= 11) return val - 5
+    return null
+}
 /**
  * Regex patterns for style names that indicate typesetting.
  * - "sign", "typeset" match anywhere (catches TopSign, SignTS, etc.)
@@ -340,17 +351,20 @@ export function convertNormalSrt(track: AssTrack, options: NormalSrtOptions = DE
 
 /**
  * Resolve the effective alignment for an event.
- * Checks inline override tags first (\an or \a), then falls back to the style default.
- * Clamps to valid ASS numpad range 1-9 (same guard as keep-ts.ts).
+ * Checks inline override tags first (\an numpad 1-9 or \a SSA 1-11),
+ * then falls back to the style default. Clamps to valid ASS numpad range 1-9.
  */
 function resolveAlignment(segments: TextSegment[], style?: AssStyle): number {
-    // Check inline override tags
     for (const seg of segments) {
         if (seg.type !== "tags" || !seg.tags) continue
         for (const tag of seg.tags) {
-            if (ALIGN_TAGS.has(tag.name.toLowerCase())) {
-                const val = parseInt(tag.value, 10)
-                if (val >= 1 && val <= 9) return val
+            const name = tag.name.toLowerCase()
+            const val = parseInt(tag.value, 10)
+            if (Number.isNaN(val)) continue
+            if (name === "an" && val >= 1 && val <= 9) return val
+            if (name === "a") {
+                const mapped = ssaTagAlignmentToNumpad(val)
+                if (mapped !== null) return mapped
             }
         }
     }

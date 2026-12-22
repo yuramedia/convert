@@ -219,6 +219,12 @@ export function parseTagBlock(content: string): AssTag[] {
             tagName = "fn"
         }
 
+        // \rStyleName: libass reads an optional style name directly after \r
+        if (tagName.toLowerCase().startsWith("r") && tagName.length > 1) {
+            value = tagName.substring(1) + value
+            tagName = "r"
+        }
+
         rawTags.push({
             name: tagName,
             value: value.trim(),

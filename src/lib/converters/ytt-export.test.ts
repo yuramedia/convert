@@ -454,3 +454,56 @@ Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0000,0000,0000,,Word1\\hWord2
         })
     })
 })
+
+describe("\\r reset and alpha preservation (#30)", () => {
+    const baseHeader = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+Style: Red,Arial,48,&H000000FF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`
+    const penForText = (xml: string, text: string): string => {
+        const span = [...xml.matchAll(/<s p="(\d+)">([^<]+)<\/s>/g)].find(m => m[2] === text)
+        expect(span).toBeDefined()
+        return xml.match(new RegExp(`<pen id="${span![1]}"[^>]*>`))![0]
+    }
+
+    it("resets styling with \\r and \\rStyle", () => {
+        const xml = convertToYtt(
+            parseAss(
+                baseHeader +
+                    "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\1c&H0000FF&}Red{\\r}White{\\rRed}Again\n"
+            ),
+            { useOffWhite: false }
+        )
+        expect(penForText(xml, "Red")).toContain('fc="#FF0000"')
+        expect(penForText(xml, "White")).toContain('fc="#FFFFFF"')
+        expect(penForText(xml, "Again")).toContain('fc="#FF0000"')
+    })
+
+    it("preserves active alpha when a color tag is applied", () => {
+        const xml = convertToYtt(
+            parseAss(
+                baseHeader +
+                    "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\1a&H80&\\1c&H0000FF&}Translucent red\n"
+            )
+        )
+        expect(xml).toContain('fc="#FF0000"')
+        expect(xml).toContain('fo="127"')
+    })
+
+    it("resets \\1a without a value back to the style alpha", () => {
+        const xml = convertToYtt(
+            parseAss(baseHeader + "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\1a&H80&\\1a}Style alpha\n")
+        )
+        expect(xml).toContain('fo="254"')
+        expect(xml).not.toContain('fo="127"')
+    })
+})
