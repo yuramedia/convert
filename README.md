@@ -46,14 +46,14 @@ bun start       # preview the production build
 
 ## Conversion modes
 
-| Mode | Output | Description |
-| --- | --- | --- |
-| Normal | `.srt` | Strips override tags; maps `\b`, `\i`, `\u`, `\s` to HTML. |
-| Keep TS | `.srt` | Preserves all ASS override tags verbatim for libass players (mpv/VLC), with `{\anN}` handling. |
+| Mode     | Output          | Description                                                                                    |
+| -------- | --------------- | ---------------------------------------------------------------------------------------------- |
+| Normal   | `.srt`          | Strips override tags; maps `\b`, `\i`, `\u`, `\s` to HTML.                                     |
+| Keep TS  | `.srt`          | Preserves all ASS override tags verbatim for libass players (mpv/VLC), with `{\anN}` handling. |
 | Resample | `.ass` / `.srt` | Rescales coordinates, sizes, margins, drawings, and rotations from source to target `PlayRes`. |
-| CSV | `.csv` | Tabular export with configurable columns and timecode format. |
-| Excel | `.xlsx` | Styled workbook export; supports combined multi-episode sheets. |
-| YTT | `.ytt` | YouTube Timed Text (SRV3) XML with styling, positioning, karaoke, and YouTube workarounds. |
+| CSV      | `.csv`          | Tabular export with configurable columns and timecode format.                                  |
+| Excel    | `.xlsx`         | Styled workbook export; supports combined multi-episode sheets.                                |
+| YTT      | `.ytt`          | YouTube Timed Text (SRV3) XML with styling, positioning, karaoke, and YouTube workarounds.     |
 
 ### Normal SRT
 
@@ -122,15 +122,15 @@ Pure TypeScript lives in `src/lib/`; React components only handle UI. Heavy modu
 
 ## Available scripts
 
-| Script | Command | Purpose |
-| --- | --- | --- |
-| `bun run dev` | `astro dev` | Development server |
-| `bun run build` | `astro build` | Static production build |
-| `bun start` | `astro preview` | Preview the build |
-| `bun run lint` | `oxlint` | Lint (used by CI) |
-| `bun run lint:eslint` | `eslint` | Secondary ESLint pass |
-| `bun run format` | `bun fmt .` | Format with oxfmt |
-| `bun run test` | `vitest run` | Test suite |
+| Script                | Command         | Purpose                 |
+| --------------------- | --------------- | ----------------------- |
+| `bun run dev`         | `astro dev`     | Development server      |
+| `bun run build`       | `astro build`   | Static production build |
+| `bun start`           | `astro preview` | Preview the build       |
+| `bun run lint`        | `oxlint`        | Lint (used by CI)       |
+| `bun run lint:eslint` | `eslint`        | Secondary ESLint pass   |
+| `bun run format`      | `bun fmt .`     | Format with oxfmt       |
+| `bun run test`        | `vitest run`    | Test suite              |
 
 CI also runs `bunx tsc --noEmit`. All checks must pass before a PR can be merged.
 
