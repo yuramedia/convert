@@ -717,7 +717,8 @@ export default function OptionsPanel({
                             <div className="flex-1">
                                 <FieldLabel>Frame Gap</FieldLabel>
                                 <FieldDescription>
-                                    Enable Snap (De-FrameGap) and Min Gap (Frame Gap) timing adjustments.
+                                    Enable SubtitleEdit-style FixShortGaps / FixShortDisplayTimes and optional legacy
+                                    Snap.
                                 </FieldDescription>
                             </div>
                             <Switch
@@ -839,7 +840,7 @@ export default function OptionsPanel({
 
                                 {normalOptions.frameGapMode === "de-framegap" ? (
                                     <Field className="flex-1 animate-in fade-in duration-200">
-                                        <FieldLabel>De-FrameGap (Snap)</FieldLabel>
+                                        <FieldLabel>De-FrameGap (Snap, legacy / non-SubtitleEdit)</FieldLabel>
                                         <div className="flex gap-2">
                                             <Input
                                                 type="number"
@@ -917,6 +918,42 @@ export default function OptionsPanel({
                                     </Field>
                                 )}
                             </FieldGroup>
+
+                            <div className="pt-4 border-t flex flex-col gap-3">
+                                <Field orientation="horizontal">
+                                    <div className="flex-1">
+                                        <FieldLabel>Minimum Display Time (FixShortDisplayTimes)</FieldLabel>
+                                        <FieldDescription>
+                                            0 = off (vendor gap-only); 1000 ms = SubtitleEdit FixShortDisplayTimes.
+                                        </FieldDescription>
+                                    </div>
+                                    <Input
+                                        type="number"
+                                        className="w-[100px]"
+                                        value={normalOptions.minDisplayMs ?? 0}
+                                        onChange={e =>
+                                            setNormalOptions({
+                                                ...normalOptions,
+                                                minDisplayMs: parseFloat(e.target.value) || 0
+                                            })
+                                        }
+                                    />
+                                </Field>
+                                <Field orientation="horizontal">
+                                    <div className="flex-1">
+                                        <FieldLabel>Allow Moving StartTime Earlier</FieldLabel>
+                                        <FieldDescription>
+                                            Shift a too-short cue earlier when there is no room to extend its end.
+                                        </FieldDescription>
+                                    </div>
+                                    <Switch
+                                        checked={normalOptions.allowMoveStartTime ?? true}
+                                        onCheckedChange={c =>
+                                            setNormalOptions({ ...normalOptions, allowMoveStartTime: c })
+                                        }
+                                    />
+                                </Field>
+                            </div>
                         </div>
                     )}
                 </CardContent>

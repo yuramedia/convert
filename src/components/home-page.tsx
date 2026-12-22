@@ -1,5 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react"
 import { Layers, Info, Cpu, ShieldCheck } from "lucide-react"
+import { toast } from "sonner"
+import { Toaster } from "@/components/ui/sonner"
 import FileDropzone, { type OutputFormat, type QueuedFile } from "@/components/file-dropzone"
 import ModeSelector, { type ConversionMode } from "@/components/mode-selector"
 import OptionsPanel from "@/components/options-panel"
@@ -196,7 +198,22 @@ export default function Home() {
                         let xlsxBuffer: Uint8Array | null = null
 
                         if (mode === "normal") {
-                            outputContent = convertNormalSrt(file.track, normalOptions)
+                            const messages: string[] = []
+                            outputContent = convertNormalSrt(file.track, {
+                                ...normalOptions,
+                                onTimingWarning: message => {
+                                    messages.push(message)
+                                    console.warn(`[SRT timing] ${message}`)
+                                }
+                            })
+                            if (messages.length > 0) {
+                                toast.warning(
+                                    `${file.name}: ${messages.length} timing warning${messages.length > 1 ? "s" : ""}`,
+                                    {
+                                        description: messages.join("\n")
+                                    }
+                                )
+                            }
                         } else if (mode === "keepts") {
                             outputContent = convertKeepTs(file.track, keeptOptions)
                         } else if (mode === "resample") {
@@ -236,7 +253,6 @@ export default function Home() {
                     return updated ? updated : f
                 })
             )
-
             // Default active preview to first successfully converted file in the batch
             const firstConverted = updatedFiles.find(uf => uf.status === "converted")
             if (firstConverted) {
@@ -510,6 +526,7 @@ export default function Home() {
                 </a>
                 <p>No data uploaded. Privacy guaranteed.</p>
             </footer>
+            <Toaster position="bottom-right" richColors={false} />
         </main>
     )
 }

@@ -49,6 +49,13 @@ export interface NormalSrtOptions {
     gapUnit?: "ms" | "frames"
     /** FPS for frame calculations. Default 23.976023976 (24000/1001). */
     fps?: number
+    /** SubtitleEdit FixShortDisplayTimes minimum display duration in ms (default 0 = disabled).
+     *  Set 1000 to match SubtitleEdit's SubtitleMinimumDisplayMilliseconds. */
+    minDisplayMs?: number
+    /** Allow moving a too-short cue's StartTime earlier when there is no room to extend its end (default true). */
+    allowMoveStartTime?: boolean
+    /** Called for cues that remain shorter than minDisplayMs (SubtitleEdit "still too short" status). */
+    onTimingWarning?: (message: string) => void
 }
 
 export const DEFAULT_NORMAL_OPTIONS: Required<NormalSrtOptions> = {
@@ -65,7 +72,10 @@ export const DEFAULT_NORMAL_OPTIONS: Required<NormalSrtOptions> = {
     snapUnit: "frames",
     minGap: 2,
     gapUnit: "frames",
-    fps: 23.976023976 // Accurate 24000/1001
+    fps: 23.976023976, // Accurate 24000/1001
+    minDisplayMs: 0, // Opt-in SubtitleEdit FixShortDisplayTimes; 0 = vendor gap-only
+    allowMoveStartTime: true,
+    onTimingWarning: () => {}
 }
 
 /** Preset options recommended for YouTube SRT uploads (clean text, no HTML tags, merged & uppercased signs) */
@@ -154,7 +164,7 @@ export function isLikelySign(segments: TextSegment[], style?: AssStyle): boolean
     return false
 }
 
-const MIN_SUBTITLE_DURATION_MS = 200
+const MIN_BETWEEN_LINES_MS = 24 // SubtitleEdit MinimumMillisecondsBetweenLines default
 
 export function convertNormalSrt(track: AssTrack, options: NormalSrtOptions = DEFAULT_NORMAL_OPTIONS): string {
     // Merge provided options with defaults
@@ -311,35 +321,78 @@ export function convertNormalSrt(track: AssTrack, options: NormalSrtOptions = DE
         options.enableFrameGap !== undefined
             ? options.enableFrameGap
             : (options.snapThreshold !== undefined && options.snapThreshold > 0) ||
-                (options.minGap !== undefined && options.minGap > 0)
+                (options.minGap !== undefined && options.minGap > 0) ||
+                (options.minDisplayMs !== undefined && options.minDisplayMs > 0)
               ? true
               : (fullOptions.enableFrameGap ?? false)
 
-    if (enableFrameGap && (snapMs > 0 || minGapMs > 0)) {
-        // Must be sorted by start time (already sorted)
-        for (let i = 0; i < entries.length - 1; i++) {
-            const current = entries[i]
-            const next = entries[i + 1]
-            const gap = next.startMs - current.endMs
+    if (enableFrameGap && (snapMs > 0 || minGapMs > 0 || (fullOptions.minDisplayMs ?? 0) > 0)) {
+        // Entries are sorted by start time. SubtitleEdit separates fixing short gaps
+        // from fixing short display times into two independent passes.
+        const minBetweenMs = minGapMs > 0 ? minGapMs : MIN_BETWEEN_LINES_MS
 
-            // Skip overlapping entries — snap/gap only applies to sequential gaps
-            if (gap < 0) continue
-
-            // Option 1: Snap (extend current to meet next)
-            // Only if gap is positive and within threshold
-            if (snapMs > 0 && gap > 0 && gap <= snapMs) {
-                current.endMs = next.startMs
+        // Pass 0 (legacy, non-SubtitleEdit): Snap / De-FrameGap extends a cue's end
+        // to the next cue's start for small positive gaps.
+        if (snapMs > 0) {
+            for (let i = 0; i < entries.length - 1; i++) {
+                const current = entries[i]
+                const next = entries[i + 1]
+                const gap = next.startMs - current.endMs
+                if (gap > 0 && gap <= snapMs) current.endMs = next.startMs
             }
-            // Option 2: Min Gap (shorten current to ensure space)
-            // Only if gap is less than minGap (can be 0 or negative after snapping)
-            else if (minGapMs > 0) {
-                const currentGap = next.startMs - current.endMs
-                if (currentGap < minGapMs) {
+        }
+
+        // Pass 1: FixShortGaps — always shorten to enforce minGap, without a silent
+        // minimum-duration guard that would leave the gap too small.
+        if (minGapMs > 0) {
+            for (let i = 0; i < entries.length - 1; i++) {
+                const current = entries[i]
+                const next = entries[i + 1]
+                const gap = next.startMs - current.endMs
+                if (gap >= 0 && gap < minGapMs) {
                     const newEnd = next.startMs - minGapMs
-                    // Safety: don't shorten subtitle below minimum duration
-                    if (newEnd - current.startMs >= MIN_SUBTITLE_DURATION_MS) {
+                    // Never produce a non-positive display time / negative SRT timestamp
+                    if (newEnd > current.startMs) {
                         current.endMs = newEnd
+                    } else {
+                        fullOptions.onTimingWarning?.(
+                            `Text number ${i + 1} cannot enforce ${Math.round(minGapMs)} ms gap ` +
+                                `without a non-positive display time`
+                        )
                     }
+                }
+            }
+        }
+
+        // Pass 2: FixShortDisplayTimes — extend cues shorter than minDisplayMs when
+        // there is room before the next cue, optionally moving StartTime earlier.
+        const minDisplayMs = fullOptions.minDisplayMs ?? 0
+        if (minDisplayMs > 0) {
+            for (let i = 0; i < entries.length; i++) {
+                const p = entries[i]
+                if (p.endMs - p.startMs >= minDisplayMs) continue
+
+                const next = entries[i + 1]
+                const prev = entries[i - 1]
+
+                if (!next || p.startMs + minDisplayMs + minBetweenMs < next.startMs) {
+                    p.endMs = p.startMs + minDisplayMs
+                } else if (
+                    (fullOptions.allowMoveStartTime ?? true) &&
+                    p.startMs > minDisplayMs &&
+                    (!prev || prev.endMs < p.endMs - minDisplayMs - minBetweenMs)
+                ) {
+                    if (next.startMs - minBetweenMs > p.endMs) {
+                        p.endMs = next.startMs - minBetweenMs
+                    }
+                    p.startMs = p.endMs - minDisplayMs
+                } else {
+                    const improvedEnd = next.startMs - minBetweenMs
+                    if (improvedEnd > p.endMs) p.endMs = improvedEnd
+                    fullOptions.onTimingWarning?.(
+                        `Text number ${i + 1} is still too short - no more room before the next subtitle: ` +
+                            `${Math.round(p.endMs - p.startMs)} ms (min ${minDisplayMs} ms)`
+                    )
                 }
             }
         }
