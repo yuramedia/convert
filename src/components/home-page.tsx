@@ -196,7 +196,10 @@ export default function Home() {
                         let xlsxBuffer: Uint8Array | null = null
 
                         if (mode === "normal") {
-                            outputContent = convertNormalSrt(file.track, normalOptions)
+                            outputContent = convertNormalSrt(file.track, {
+                                ...normalOptions,
+                                onTimingWarning: message => console.warn(`[SRT timing] ${message}`)
+                            })
                         } else if (mode === "keepts") {
                             outputContent = convertKeepTs(file.track, keeptOptions)
                         } else if (mode === "resample") {

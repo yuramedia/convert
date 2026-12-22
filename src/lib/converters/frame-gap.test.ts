@@ -241,4 +241,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         // Short C (100ms) is NOT stretched because minDisplayMs defaults to 0
         expect(srt).toContain("00:00:05,000 --> 00:00:05,100")
     })
+
+    it("never emits a negative end time when minGap exceeds next start (#39 review)", () => {
+        const track = parseAss(
+            makeAss([
+                ["0:00:00.00", "0:00:00.05", "A"],
+                ["0:00:00.06", "0:00:00.20", "B"]
+            ])
+        )
+        const warnings: string[] = []
+        const srt = convertNormalSrt(track, {
+            ...opts,
+            snapThreshold: 0,
+            minGap: 100,
+            minDisplayMs: 0,
+            onTimingWarning: m => warnings.push(m)
+        })
+        expect(srt).toContain("00:00:00,000 --> 00:00:00,050")
+        expect(srt).not.toContain("-->-")
+        expect(warnings).toHaveLength(1)
+        expect(warnings[0]).toContain("cannot enforce")
+    })
 })

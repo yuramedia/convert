@@ -350,7 +350,16 @@ export function convertNormalSrt(track: AssTrack, options: NormalSrtOptions = DE
                 const next = entries[i + 1]
                 const gap = next.startMs - current.endMs
                 if (gap >= 0 && gap < minGapMs) {
-                    current.endMs = next.startMs - minGapMs
+                    const newEnd = next.startMs - minGapMs
+                    // Never produce a non-positive display time / negative SRT timestamp
+                    if (newEnd > current.startMs) {
+                        current.endMs = newEnd
+                    } else {
+                        fullOptions.onTimingWarning?.(
+                            `Text number ${i + 1} cannot enforce ${Math.round(minGapMs)} ms gap ` +
+                                `without a non-positive display time`
+                        )
+                    }
                 }
             }
         }
