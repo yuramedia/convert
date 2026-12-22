@@ -10,13 +10,13 @@ A fully client-side, static subtitle toolkit for fansubbing workflows. Upload AS
 - **Editable preview**: edit SRT timecodes/text or spreadsheet cells directly, then download the updated file.
 - **Batch processing**: queue multiple files, download individually or as a combined Excel workbook.
 - **PWA**: service worker, manifest, installable icons, and cache-busting per deploy.
-- **High-quality standards**: strict TypeScript, lint/format tooling, and a comprehensive Vitest suite.
+- **High-quality standards**: strict TypeScript, Bun 1.5's built-in check/lint/fmt/test toolkit, and a comprehensive test suite.
 
 ## Getting Started
 
 ### Prerequisites
 
-- **Bun 1.0+** (recommended) or Node.js 18+
+- **Bun 1.5+** — provides the built-in type checker, linter, formatter, and test runner. CI uses `bun-version: latest` (never pinned).
 - Package manager: Bun (built-in), npm, yarn, or pnpm
 
 ### Installation
@@ -122,17 +122,18 @@ Pure TypeScript lives in `src/lib/`; React components only handle UI. Heavy modu
 
 ## Available scripts
 
-| Script                | Command         | Purpose                 |
-| --------------------- | --------------- | ----------------------- |
-| `bun run dev`         | `astro dev`     | Development server      |
-| `bun run build`       | `astro build`   | Static production build |
-| `bun start`           | `astro preview` | Preview the build       |
-| `bun run lint`        | `oxlint`        | Lint (used by CI)       |
-| `bun run lint:eslint` | `eslint`        | Secondary ESLint pass   |
-| `bun run format`      | `bun fmt .`     | Format with oxfmt       |
-| `bun run test`        | `vitest run`    | Test suite              |
+| Script                | Command                 | Purpose                                    |
+| --------------------- | ----------------------- | ------------------------------------------ |
+| `bun run dev`         | `astro dev`             | Development server                         |
+| `bun run build`       | `astro build`           | Static production build                    |
+| `bun start`           | `astro preview`         | Preview the build                          |
+| `bun run lint`        | `bun lint --no-script`  | Built-in linter (reads `.oxlintrc.json`)   |
+| `bun run lint:eslint` | `eslint`                | Secondary ESLint pass                      |
+| `bun run typecheck`   | `bun check --no-script` | Built-in TypeScript type checker           |
+| `bun run format`      | `bun fmt .`             | Built-in formatter (reads `.oxfmtrc.json`) |
+| `bun run test`        | `bun test`              | Built-in Vitest-compatible test runner     |
 
-CI also runs `bunx tsc --noEmit`. All checks must pass before a PR can be merged.
+CI runs `lint`, `typecheck`, `test`, and `build` on Bun `latest` (unpinned). All checks must pass before a PR can be merged.
 
 ## Technologies
 
@@ -140,8 +141,7 @@ CI also runs `bunx tsc --noEmit`. All checks must pass before a PR can be merged
 - **React 19** — interactive components (`client:load`)
 - **TypeScript** — strict mode
 - **Tailwind CSS v4** + **shadcn/ui** + **lucide-react** — styling and UI
-- **Vitest** — unit tests colocated with source files
-- **Bun** — runtime, package manager, and formatter driver
+- **Bun 1.5 toolkit** — built-in `bun check`, `bun lint`, `bun fmt`, and `bun test` (Vitest-compatible; tests import from `bun:test`)
 
 ## Contributing
 

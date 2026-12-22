@@ -2,7 +2,7 @@
  * Extended ASS tag tests — covers all spec tags from aegisub.org/docs/latest/ass_tags/
  * Complements ass-tags.test.ts which covers the basics.
  */
-import { describe, it, expect } from "vitest"
+import { describe, it, expect } from "bun:test"
 import { parseTagBlock, tokenizeText, stripTags, convertTagsToHtml } from "./ass-tags"
 
 // ─── parseTagBlock — typography tags ────────────────────────────────────────

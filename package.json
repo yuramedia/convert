@@ -6,10 +6,11 @@
         "dev": "astro dev",
         "build": "astro build",
         "start": "astro preview",
-        "lint": "oxlint",
+        "lint": "bun lint --no-script",
         "lint:eslint": "eslint",
+        "typecheck": "bun check --no-script",
         "format": "bun fmt .",
-        "test": "vitest run"
+        "test": "bun test"
     },
     "dependencies": {
         "@astrojs/markdown-satteri": "^0.5.1",
@@ -39,8 +40,7 @@
         "oxlint": "^1.99.0",
         "shadcn": "^4.24.1",
         "tailwindcss": "^4.3.5",
-        "typescript": "^7.1.2",
-        "vitest": "^5.1.2"
+        "typescript": "^7.1.2"
     },
     "trustedDependencies": [
         "sharp",

@@ -38,7 +38,7 @@ jobs:
               with:
                   package-manager: bun
                   # Gate deploys on lint + typecheck + tests so main can never ship unverified code
-                  build-cmd: bun run lint && bun run test && bun run build
+                  build-cmd: bun run lint && bun run typecheck && bun run test && bun run build
 
     deploy:
         needs: build

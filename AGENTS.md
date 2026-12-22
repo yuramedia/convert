@@ -12,3 +12,5 @@ Follow @.agents/ for project-specific rules.
 ## App scope
 
 Fully client-side subtitle toolkit: ASS/SSA/SRT (and spreadsheet) input with six output modes — Normal SRT, Keep TS, Resample, CSV, Excel, and YouTube Timed Text (YTT) — plus a `/qc/` quality-check page. Keep pure logic in `src/lib/` and heavy dependencies behind dynamic imports.
+
+Tooling uses Bun 1.5's built-in `bun check`, `bun lint`, `bun fmt`, and `bun test`; CI uses `bun-version: latest` (do not pin).

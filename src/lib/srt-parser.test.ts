@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect } from "bun:test"
 import { parseSrt, parseSrtCues, parseSrtTimestamp, htmlToAssTags } from "./srt-parser"
 
 // ─── parseSrtTimestamp ───────────────────────────────────────────────────────

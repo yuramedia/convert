@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect } from "bun:test"
 import { formatTimecode } from "./timecode"
 import { parseSpreadsheetTimestamp } from "./spreadsheet-parser"
 
