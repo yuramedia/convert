@@ -34,7 +34,10 @@ function parseAssColor(colorStr: string, useOffWhite: boolean = true): ParsedCol
     let clean = colorStr.replace(/^&H/i, "").replace(/&$/i, "").trim()
     if (clean.length === 0) return { hex: useOffWhite ? "#FEFEFE" : "#FFFFFF", opacity: 254 }
 
+    // 7-digit hex like &H0FFFFFF& is a 6-digit color prefixed with a single
+    // zero nibble, i.e. AABBGGRR with AA=00 — not BB=0F, GG=FF, RR=FF.
     while (clean.length < 6) clean = "0" + clean
+    if (clean.length === 7) clean = "0" + clean
 
     let alphaHex = "00"
     let bHex = "FF"
@@ -495,6 +498,8 @@ function parseEventContent(
     let currentBackColor = baseStyle.BackColour
     let currentBackAlpha: number | undefined = undefined
     let currentAlignment = baseStyle.Alignment
+    let hasAlignment = false // AssAlignmentTagHandler: AffectsWholeLine, first wins
+    let hasPosition = false // AssPositionTagHandler: first \pos wins
     let posX: number | undefined = undefined
     let posY: number | undefined = undefined
     let move: MoveAnim | undefined = undefined
@@ -577,16 +582,18 @@ function parseEventContent(
                 } else if (name === "4a") {
                     currentBackAlpha =
                         val.length > 0 ? parseAssAlpha(val) : parseAssColor(activeStyle.BackColour, false).opacity
-                } else if (name === "an") {
+                } else if (name === "an" && !hasAlignment) {
                     const parsedAn = parseInt(val, 10)
                     if (parsedAn >= 1 && parsedAn <= 9) {
                         currentAlignment = parsedAn
+                        hasAlignment = true
                     }
-                } else if (name === "pos" && options.convertPositioning) {
+                } else if (name === "pos" && options.convertPositioning && !hasPosition) {
                     const match = val.match(/^\(?\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)?$/)
                     if (match) {
                         posX = parseFloat(match[1])
                         posY = parseFloat(match[2])
+                        hasPosition = true
                     }
                 } else if (name === "move" && options.convertPositioning) {
                     // \move(x1,y1,x2,y2[,t1,t2]) — AffectsWholeLine per YTSubConverter, so it's

@@ -3,6 +3,7 @@ import { convertTagsToHtml, stripTags, tokenizeText } from "../ass-tags"
 import { isLikelySign } from "./normal-srt"
 import { DEFAULT_CSV_OPTIONS, type CsvExportOptions } from "../export-options"
 import { formatTimecode } from "../timecode"
+import { trimPreservingNbsp } from "../utils"
 
 export { DEFAULT_CSV_OPTIONS }
 export type { CsvExportOptions }
@@ -65,7 +66,7 @@ export function convertToCsv(track: AssTrack, options: CsvExportOptions = DEFAUL
             text = stripTags(segments)
         }
 
-        text = text.trim()
+        text = trimPreservingNbsp(text)
         if (!text) continue
 
         const timeFormat = fullOptions.timecodeFormat || "time"

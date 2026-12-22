@@ -4,6 +4,7 @@ import { convertTagsToHtml, stripTags, tokenizeText } from "../ass-tags"
 import { isLikelySign } from "./normal-srt"
 import { DEFAULT_XLSX_OPTIONS, type XlsxExportOptions } from "../export-options"
 import { formatTimecode } from "../timecode"
+import { trimPreservingNbsp } from "../utils"
 
 export { DEFAULT_XLSX_OPTIONS }
 export type { XlsxExportOptions }
@@ -39,7 +40,7 @@ export function convertToXlsxData(track: AssTrack, options: XlsxExportOptions = 
             text = stripTags(segments)
         }
 
-        text = text.replace(/\n/g, "\\N").trim()
+        text = trimPreservingNbsp(text.replace(/\n/g, "\\N"))
         if (!text) continue
 
         const row: XlsxRow = {}

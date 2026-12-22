@@ -19,6 +19,14 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
+ * Trim ASCII whitespace while preserving non-breaking spaces (U+00A0)
+ * produced by ASS \h — String.prototype.trim() would strip them.
+ */
+export function trimPreservingNbsp(str: string): string {
+    return str.replace(/^[ \t\r\n\f\v\uFEFF]+|[ \t\r\n\f\v\uFEFF]+$/g, "")
+}
+
+/**
  * 0-based column index → spreadsheet-style letters (0 → "A", 25 → "Z", 26 → "AA", …)
  */
 export function getColumnLetter(index: number): string {

@@ -9,7 +9,7 @@
  */
 
 import { type AssTrack } from "../ass-parser"
-import { tokenizeText, parseClip } from "../ass-tags"
+import { tokenizeText, parseClip, isValidDrawingCommands } from "../ass-tags"
 import { writeAss } from "../ass-writer"
 import { convertKeepTs } from "./keep-ts"
 import { RESOLUTION_PRESETS } from "../export-options"
@@ -137,8 +137,8 @@ function resampleEventText(text: string, rx: number, ry: number, compensate: boo
                 }
             }
         } else if (inDrawing) {
-            // Scale drawing coordinates in text segments
-            result += resampleDrawingCommands(seg.content, rx, ry)
+            // Scale drawing coordinates only for valid vector drawings (libass 0.17.2)
+            result += isValidDrawingCommands(seg.content) ? resampleDrawingCommands(seg.content, rx, ry) : seg.content
         } else {
             result += seg.content
         }
@@ -378,6 +378,7 @@ function resampleParenValue(tagName: string, value: string, rx: number, ry: numb
                 const c = clip.coords
                 return `(${round(c[0] * rx)},${round(c[1] * ry)},${round(c[2] * rx)},${round(c[3] * ry)})`
             } else if (clip.type === "drawing") {
+                if (!isValidDrawingCommands(clip.commands)) return value
                 const scaledCommands = resampleDrawingCommands(clip.commands, rx, ry)
                 return `(${clip.scale},${scaledCommands})`
             }

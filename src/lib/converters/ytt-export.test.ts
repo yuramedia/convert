@@ -531,3 +531,47 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         expect(penForText(xml, "Plain")).not.toContain('u="1"')
     })
 })
+
+describe("YTT remaining semantics (#32)", () => {
+    it("parses 7-digit hex colors as 00RRGGBB", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\1c&H0FFFFFF&}White
+`
+        const xml = convertToYtt(parseAss(ass), { useOffWhite: false })
+        expect(xml).toContain('fc="#FFFFFF"')
+        expect(xml).not.toContain('fc="#FFFF0F"')
+    })
+
+    it("keeps the first \\an and \\pos (YTSubConverter first-wins)", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\an7\\pos(0,0)}{\\an9\\pos(1280,720)}First wins
+`
+        const xml = convertToYtt(parseAss(ass))
+        // First \an7 -> ap=0, first \pos(0,0) -> ah/av near 0
+        expect(xml).toContain('ap="0"')
+        expect(xml).toContain('ah="0"')
+        expect(xml).toContain('av="0"')
+        expect(xml).not.toContain('ah="100"')
+        expect(xml).not.toContain('ap="2"')
+    })
+})

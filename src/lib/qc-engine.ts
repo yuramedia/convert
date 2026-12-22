@@ -504,17 +504,31 @@ function checkShortGaps(events: AssEvent[], index: number, minGapMs: number): Qc
 
 function checkLineBreakIssues(event: AssEvent, index: number): QcIssue | null {
     const text = event.Text
-    const hasIssue = text.startsWith("\\N") || text.endsWith("\\N") || text.includes("\\N\\N")
+    // Measure visible text so \N at the edge of an override block is detected
+    const visible = stripOverrideTags(text)
+    const hasIssue = visible.startsWith("\\N") || visible.endsWith("\\N") || visible.includes("\\N\\N")
 
     if (hasIssue) {
-        let fixed = text
-        while (fixed.startsWith("\\N")) {
-            fixed = fixed.slice(2)
+        const parts = text.split(/(\{[^}]*\})/)
+        // Treat the beginning of the line (including leading tag blocks) as
+        // already ending in a line break so leading \N is stripped there too.
+        let prevEndsWithN = true
+        let lastTextIdx = -1
+
+        for (let i = 0; i < parts.length; i++) {
+            if (parts[i].startsWith("{") && parts[i].endsWith("}")) continue
+            let seg = parts[i].replace(/(?:\\N){2,}/g, "\\N")
+            if (prevEndsWithN && seg.startsWith("\\N")) seg = seg.replace(/^(?:\\N)+/, "")
+            parts[i] = seg
+            if (seg.length > 0) {
+                lastTextIdx = i
+                prevEndsWithN = seg.endsWith("\\N")
+            }
         }
-        while (fixed.endsWith("\\N")) {
-            fixed = fixed.slice(0, -2)
+        if (lastTextIdx >= 0) {
+            parts[lastTextIdx] = parts[lastTextIdx].replace(/(?:\\N)+$/, "")
         }
-        fixed = fixed.replace(/(?:\\N){2,}/g, "\\N")
+        const fixed = parts.join("")
 
         if (fixed !== text) {
             return {
@@ -533,30 +547,35 @@ function checkLineBreakIssues(event: AssEvent, index: number): QcIssue | null {
 }
 
 // Precompiled once — this rule runs for every tag block of every event
-const TOGGLE_TAG_REGEXES = ["b", "i", "u", "s"].map(tag => ({
-    tag,
-    open: new RegExp(`\\\\${tag}1`),
-    close: new RegExp(`\\\\${tag}0`)
-}))
+const TOGGLE_TAG_REGEX = /\\([bius])(\d*)/gi
 
 function checkUnmatchedTags(event: AssEvent, index: number): QcIssue | null {
-    const text = event.Text
-    const tagBlocks = text.match(/\{[^}]*\}/g)
+    const tagBlocks = event.Text.match(/\{[^}]*\}/g)
     if (!tagBlocks) return null
 
     const openTags: string[] = []
 
+    // Process toggle tags in order; handle valueless resets to style and
+    // \b weights (>= 100 bold, 2..99 / negative reset) like libass.
     for (const block of tagBlocks) {
         const inner = block.slice(1, -1)
-        for (const { tag, open, close } of TOGGLE_TAG_REGEXES) {
-            if (open.test(inner)) {
-                openTags.push(tag)
+        for (const match of inner.matchAll(TOGGLE_TAG_REGEX)) {
+            const tag = match[1].toLowerCase()
+            const val = match[2] === "" ? Number.NaN : parseInt(match[2], 10)
+            let shouldOpen: boolean
+            if (Number.isNaN(val)) {
+                shouldOpen = false
+            } else if (tag === "b") {
+                shouldOpen = val === 1 || val >= 100
+            } else {
+                shouldOpen = val !== 0
             }
-            if (close.test(inner)) {
-                const idx = openTags.lastIndexOf(tag)
-                if (idx !== -1) {
-                    openTags.splice(idx, 1)
-                }
+
+            const idx = openTags.lastIndexOf(tag)
+            if (shouldOpen) {
+                if (idx < 0) openTags.push(tag)
+            } else if (idx >= 0) {
+                openTags.splice(idx, 1)
             }
         }
     }
@@ -1212,6 +1231,188 @@ function cloneTrack(track: AssTrack): AssTrack {
  * Returns all detected issues and a cloned track with auto-fixable issues applied.
  * The input track is never mutated.
  */
+/** Run all per-event rules for a single Dialogue event. */
+export function checkEventRules(event: AssEvent, i: number, options: QcOptions): QcIssue[] {
+    const issues: QcIssue[] = []
+    const enabled = options.enabledRules
+
+    // Text rules
+    if (enabled.has("remove-empty-lines")) {
+        const issue = checkEmptyLines(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-double-spaces")) {
+        const issue = checkDoubleSpaces(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-leading-trailing-whitespace")) {
+        const issue = checkLeadingTrailingWhitespace(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-line-break-issues")) {
+        const issue = checkLineBreakIssues(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-three-plus-lines")) {
+        const issue = checkThreePlusLines(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-long-lines")) {
+        const issue = checkLongLines(event, i, options.maxLineLength)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("merge-short-lines")) {
+        const issue = checkMergeShortLines(event, i, options.maxLineLength)
+        if (issue) issues.push(issue)
+    }
+
+    // Punctuation rules
+    if (enabled.has("fix-ellipsis")) {
+        const issue = checkEllipsis(event, i, options.convertEllipsis)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-double-punctuation")) {
+        const issue = checkDoublePunctuation(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-space-before-punctuation")) {
+        const issue = checkSpaceBeforePunctuation(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-missing-space-after-punctuation")) {
+        const issue = checkMissingSpaceAfterPunctuation(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-commas")) {
+        const issue = checkCommas(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-double-apostrophes")) {
+        const issue = checkDoubleApostrophes(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("split-dialog-on-one-line")) {
+        const issue = checkSplitDialogOnOneLine(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-missing-dialogue-dash")) {
+        const issue = checkMissingDialogueDash(event, i)
+        if (issue) issues.push(issue)
+    }
+
+    // Timing rules
+    if (enabled.has("fix-long-duration")) {
+        const issue = checkLongDuration(event, i, options.maxDurationMs)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-short-duration")) {
+        const issue = checkShortDuration(event, i, options.minDurationMs)
+        if (issue) issues.push(issue)
+    }
+
+    // Formatting rules
+    if (enabled.has("fix-unmatched-tags")) {
+        const issue = checkUnmatchedTags(event, i)
+        if (issue) issues.push(issue)
+    }
+
+    // Casing rules
+    if (enabled.has("fix-uppercase-after-paragraph")) {
+        const issue = checkUppercaseAfterParagraph(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-uppercase-after-period")) {
+        const issue = checkUppercaseAfterPeriod(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-uppercase-after-colon")) {
+        const issue = checkUppercaseAfterColon(event, i)
+        if (issue) issues.push(issue)
+    }
+
+    // SubtitleEdit Additional Rules
+    if (enabled.has("fix-hyphens-remove-dash-single-line")) {
+        const issue = checkHyphensRemoveDashSingleLine(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("remove-dialog-first-line-in-non-dialogs")) {
+        const issue = checkRemoveDialogFirstLine(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-double-greater-than")) {
+        const issue = checkDoubleGreaterThan(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-music-notation")) {
+        const issue = checkMusicNotation(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-missing-open-bracket")) {
+        const issue = checkMissingOpenBracket(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-missing-close-bracket")) {
+        const issue = checkMissingCloseBracket(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-unnecessary-leading-dots")) {
+        const issue = checkUnnecessaryLeadingDots(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("remove-space-between-numbers")) {
+        const issue = checkRemoveSpaceBetweenNumbers(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-continuation-style")) {
+        const issue = checkContinuationStyle(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("normalize-strings")) {
+        const issue = checkNormalizeStrings(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-alone-lowercase-i")) {
+        const issue = checkAloneLowercaseI(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-turkish-ansi")) {
+        const issue = checkTurkishAnsi(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-spanish-inverted-marks")) {
+        const issue = checkSpanishInvertedMarks(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("add-missing-quotes")) {
+        const issue = checkAddMissingQuotes(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-unneeded-period-after-abbreviation")) {
+        const issue = checkUnneededPeriodAfterAbbreviation(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-uppercase-i-inside-words")) {
+        const issue = checkUppercaseIInsideWords(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-missing-periods-at-end")) {
+        const issue = checkMissingPeriodsAtEnd(event, i)
+        if (issue) issues.push(issue)
+    }
+    if (enabled.has("fix-double-dash")) {
+        const issue = checkDoubleDash(event, i)
+        if (issue) issues.push(issue)
+    }
+
+    return issues
+}
+
+/**
+ * Run quality checks on an AssTrack.
+ *
+ * Returns all detected issues and a cloned track with auto-fixable issues applied.
+ * The input track is never mutated.
+ */
 export function runQualityCheck(track: AssTrack, options: QcOptions = DEFAULT_QC_OPTIONS): QcResult {
     const issues: QcIssue[] = []
     const fixedTrack = cloneTrack(track)
@@ -1221,174 +1422,7 @@ export function runQualityCheck(track: AssTrack, options: QcOptions = DEFAULT_QC
     for (let i = 0; i < track.events.length; i++) {
         const event = track.events[i]
         if (event.type !== "Dialogue") continue
-
-        // Text rules
-        if (enabled.has("remove-empty-lines")) {
-            const issue = checkEmptyLines(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-double-spaces")) {
-            const issue = checkDoubleSpaces(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-leading-trailing-whitespace")) {
-            const issue = checkLeadingTrailingWhitespace(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-line-break-issues")) {
-            const issue = checkLineBreakIssues(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-three-plus-lines")) {
-            const issue = checkThreePlusLines(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-long-lines")) {
-            const issue = checkLongLines(event, i, options.maxLineLength)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("merge-short-lines")) {
-            const issue = checkMergeShortLines(event, i, options.maxLineLength)
-            if (issue) issues.push(issue)
-        }
-
-        // Punctuation rules
-        if (enabled.has("fix-ellipsis")) {
-            const issue = checkEllipsis(event, i, options.convertEllipsis)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-double-punctuation")) {
-            const issue = checkDoublePunctuation(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-space-before-punctuation")) {
-            const issue = checkSpaceBeforePunctuation(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-missing-space-after-punctuation")) {
-            const issue = checkMissingSpaceAfterPunctuation(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-commas")) {
-            const issue = checkCommas(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-double-apostrophes")) {
-            const issue = checkDoubleApostrophes(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("split-dialog-on-one-line")) {
-            const issue = checkSplitDialogOnOneLine(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-missing-dialogue-dash")) {
-            const issue = checkMissingDialogueDash(event, i)
-            if (issue) issues.push(issue)
-        }
-
-        // Timing rules
-        if (enabled.has("fix-long-duration")) {
-            const issue = checkLongDuration(event, i, options.maxDurationMs)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-short-duration")) {
-            const issue = checkShortDuration(event, i, options.minDurationMs)
-            if (issue) issues.push(issue)
-        }
-
-        // Formatting rules
-        if (enabled.has("fix-unmatched-tags")) {
-            const issue = checkUnmatchedTags(event, i)
-            if (issue) issues.push(issue)
-        }
-
-        // Casing rules
-        if (enabled.has("fix-uppercase-after-paragraph")) {
-            const issue = checkUppercaseAfterParagraph(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-uppercase-after-period")) {
-            const issue = checkUppercaseAfterPeriod(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-uppercase-after-colon")) {
-            const issue = checkUppercaseAfterColon(event, i)
-            if (issue) issues.push(issue)
-        }
-
-        // SubtitleEdit Additional Rules
-        if (enabled.has("fix-hyphens-remove-dash-single-line")) {
-            const issue = checkHyphensRemoveDashSingleLine(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("remove-dialog-first-line-in-non-dialogs")) {
-            const issue = checkRemoveDialogFirstLine(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-double-greater-than")) {
-            const issue = checkDoubleGreaterThan(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-music-notation")) {
-            const issue = checkMusicNotation(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-missing-open-bracket")) {
-            const issue = checkMissingOpenBracket(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-missing-close-bracket")) {
-            const issue = checkMissingCloseBracket(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-unnecessary-leading-dots")) {
-            const issue = checkUnnecessaryLeadingDots(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("remove-space-between-numbers")) {
-            const issue = checkRemoveSpaceBetweenNumbers(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-continuation-style")) {
-            const issue = checkContinuationStyle(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("normalize-strings")) {
-            const issue = checkNormalizeStrings(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-alone-lowercase-i")) {
-            const issue = checkAloneLowercaseI(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-turkish-ansi")) {
-            const issue = checkTurkishAnsi(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-spanish-inverted-marks")) {
-            const issue = checkSpanishInvertedMarks(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("add-missing-quotes")) {
-            const issue = checkAddMissingQuotes(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-unneeded-period-after-abbreviation")) {
-            const issue = checkUnneededPeriodAfterAbbreviation(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-uppercase-i-inside-words")) {
-            const issue = checkUppercaseIInsideWords(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-missing-periods-at-end")) {
-            const issue = checkMissingPeriodsAtEnd(event, i)
-            if (issue) issues.push(issue)
-        }
-        if (enabled.has("fix-double-dash")) {
-            const issue = checkDoubleDash(event, i)
-            if (issue) issues.push(issue)
-        }
+        issues.push(...checkEventRules(event, i, options))
     }
 
     // Check overlapping times and short gaps — MUST be run on Dialogue events
@@ -1428,28 +1462,36 @@ export function runQualityCheck(track: AssTrack, options: QcOptions = DEFAULT_QC
     }
 
     // Apply auto-fixes to the cloned track.
-    // Every issue's `fixed` string was computed against the ORIGINAL line text, so
-    // applying a second issue's fix would overwrite (and undo) the first one.
-    // Only the first reported fixable issue per line is applied safely.
+    // Each issue's `fixed` text is computed against the line as it was when the
+    // issue was detected, so re-run the per-event rules after every applied fix
+    // instead of applying multiple stale fixes from the initial pass.
     const indicesToRemove = new Set<number>()
-    const linesWithAppliedFix = new Set<number>()
     let appliedFixCount = 0
+    const MAX_FIX_PASSES = 10
 
-    for (const issue of issues) {
-        if (issue.fixed === null) continue
+    for (let i = 0; i < fixedTrack.events.length; i++) {
+        const event = fixedTrack.events[i]
+        if (event.type !== "Dialogue") continue
+        let currentText = event.Text
+        let shouldRemove = false
 
-        if (issue.ruleId === "remove-empty-lines" && issue.fixed === "") {
-            if (!indicesToRemove.has(issue.lineIndex)) {
-                indicesToRemove.add(issue.lineIndex)
+        for (let pass = 0; pass < MAX_FIX_PASSES; pass++) {
+            const probe: AssEvent = { ...event, Text: currentText }
+            const nextFix = checkEventRules(probe, i, options).find(issue => issue.fixed !== null)
+            if (!nextFix) break
+
+            if (nextFix.ruleId === "remove-empty-lines" && nextFix.fixed === "") {
+                shouldRemove = true
                 appliedFixCount++
+                break
             }
-        } else if (!linesWithAppliedFix.has(issue.lineIndex)) {
-            fixedTrack.events[issue.lineIndex] = {
-                ...fixedTrack.events[issue.lineIndex],
-                Text: issue.fixed
-            }
-            linesWithAppliedFix.add(issue.lineIndex)
+            currentText = nextFix.fixed!
             appliedFixCount++
+        }
+
+        if (shouldRemove) indicesToRemove.add(i)
+        else if (currentText !== event.Text) {
+            fixedTrack.events[i] = { ...event, Text: currentText }
         }
     }
 

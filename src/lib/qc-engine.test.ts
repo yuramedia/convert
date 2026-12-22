@@ -1038,3 +1038,39 @@ describe("runQualityCheck — SubtitleEdit default behavior", () => {
         expect(result.issues).toHaveLength(0)
     })
 })
+
+describe("QC parity fixes (#32)", () => {
+    it("respects tag order and short/weight forms when checking unmatched tags", () => {
+        expect(
+            runQualityCheck(makeTrack([{ Text: "{\\b0\\b1}Hello" }]), onlyRule("fix-unmatched-tags")).issues
+        ).toHaveLength(1)
+        expect(
+            runQualityCheck(makeTrack([{ Text: "{\\b1}Bold{\\b}Normal" }]), onlyRule("fix-unmatched-tags")).issues
+        ).toHaveLength(0)
+        expect(
+            runQualityCheck(makeTrack([{ Text: "{\\b1}Bold{\\b50}Normal" }]), onlyRule("fix-unmatched-tags")).issues
+        ).toHaveLength(0)
+        expect(
+            runQualityCheck(makeTrack([{ Text: "{\\b700}Weight" }]), onlyRule("fix-unmatched-tags")).issues
+        ).toHaveLength(1)
+    })
+
+    it("detects and fixes line-break issues at tag edges", () => {
+        const leading = makeTrack([{ Text: "{\\b1}\\NHello" }])
+        expect(runQualityCheck(leading, onlyRule("fix-line-break-issues")).issues[0].fixed).toBe("{\\b1}Hello")
+        const trailing = makeTrack([{ Text: "Hello\\N{\\b0}" }])
+        expect(runQualityCheck(trailing, onlyRule("fix-line-break-issues")).issues[0].fixed).toBe("Hello{\\b0}")
+        const double = makeTrack([{ Text: "A\\N{\\b1}\\NB" }])
+        expect(runQualityCheck(double, onlyRule("fix-line-break-issues")).issues[0].fixed).toBe("A\\N{\\b1}B")
+    })
+
+    it("applies multiple auto-fixes per event", () => {
+        const track = makeTrack([{ Text: "Hello  world ,again" }])
+        const result = runQualityCheck(track, {
+            ...DEFAULT_QC_OPTIONS,
+            enabledRules: new Set(["fix-double-spaces", "fix-space-before-punctuation"])
+        })
+        expect(result.stats.fixable).toBeGreaterThanOrEqual(2)
+        expect(result.fixedTrack.events[0].Text).toBe("Hello world,again")
+    })
+})
