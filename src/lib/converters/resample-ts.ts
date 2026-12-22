@@ -249,7 +249,8 @@ function resampleTagBlock(block: string, rx: number, ry: number, compensate: boo
 
         switch (tagLower) {
             case "fs":
-                result += `\\fs${scaleValue(value, ry)}`
+                // libass: leading +/- denotes a relative font-size percentage; keep as-is
+                result += /^[+-]/.test(value.trim()) ? `\\fs${value}` : `\\fs${scaleValue(value, ry)}`
                 break
             case "fsp":
                 result += `\\fsp${scaleValue(value, rx)}`

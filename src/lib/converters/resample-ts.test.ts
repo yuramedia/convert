@@ -379,3 +379,32 @@ Dialogue: 0,0:00:01.00,0:00:05.00,Default,,0000,0000,0000,,{\\blur\\bord\\shad\\
         expect(res).toContain("\\be")
     })
 })
+
+describe("relative \\fs resampling (#29)", () => {
+    it("keeps +/- relative font-size values unchanged while scaling absolute ones", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\fs+20}Bigger{\\fs-10}Smaller{\\fs36}Absolute
+`
+        const res = convertResampleTs(parseAss(ass), {
+            sourceWidth: 1920,
+            sourceHeight: 1080,
+            targetWidth: 1280,
+            targetHeight: 720,
+            outputFormat: "ass"
+        })
+        expect(res).toContain("\\fs+20")
+        expect(res).toContain("\\fs-10")
+        expect(res).toContain("\\fs24")
+        expect(res).not.toContain("\\fs13.33")
+    })
+})

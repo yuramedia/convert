@@ -473,9 +473,15 @@ interface EventChunk {
     move?: MoveAnim
 }
 
-function parseEventContent(text: string, baseStyle: AssStyle, options: YttExportOptions): EventChunk {
+function parseEventContent(
+    text: string,
+    baseStyle: AssStyle,
+    options: YttExportOptions,
+    styleMap?: Map<string, AssStyle>
+): EventChunk {
     const segments = tokenizeText(text)
 
+    let activeStyle = baseStyle
     let currentFontName = baseStyle.FontName
     let currentFontSize = baseStyle.FontSize || 48
     let currentOffset = 1 // 0=subscript, 1=regular, 2=superscript
@@ -498,20 +504,41 @@ function parseEventContent(text: string, baseStyle: AssStyle, options: YttExport
 
     const spans: { text: string; penStyle: YttPen; timeOffsetMs?: number }[] = []
 
+    // YTSubConverter AssResetTagHandler: \r[\Style] reapplies the event style
+    // (or a named style) to the current section; alignment/position are
+    // AffectsWholeLine and stay unchanged.
+    const resetToStyle = (style: AssStyle): void => {
+        activeStyle = style
+        currentFontName = style.FontName
+        currentFontSize = style.FontSize || 48
+        currentOffset = 1
+        currentBold = style.Bold
+        currentItalic = style.Italic
+        currentUnderline = style.Underline
+        currentColor = style.PrimaryColour
+        currentForeAlpha = undefined
+        currentOutlineColor = style.OutlineColour
+        currentOutlineAlpha = undefined
+        currentBackColor = style.BackColour
+        currentBackAlpha = undefined
+    }
+
     for (const seg of segments) {
         if (seg.type === "tags" && seg.tags) {
             for (const tag of seg.tags) {
                 const name = tag.name.toLowerCase()
                 const val = tag.value.trim()
 
-                if (name === "fn") {
-                    currentFontName = val.length > 0 ? val : baseStyle.FontName
+                if (name === "r") {
+                    resetToStyle((val ? styleMap?.get(val) : undefined) ?? baseStyle)
+                } else if (name === "fn") {
+                    currentFontName = val.length > 0 ? val : activeStyle.FontName
                 } else if (name === "fs") {
                     const fsVal = parseFloat(val)
                     if (!isNaN(fsVal) && fsVal > 0) {
                         currentFontSize = fsVal
                     } else {
-                        currentFontSize = baseStyle.FontSize || 48
+                        currentFontSize = activeStyle.FontSize || 48
                     }
                 } else if (name === "sub" || name === "ytsub") {
                     currentOffset = 0
@@ -520,35 +547,36 @@ function parseEventContent(text: string, baseStyle: AssStyle, options: YttExport
                 } else if (name === "ytsur") {
                     currentOffset = 1
                 } else if (name === "b") {
+                    // AssBoldTagHandler: empty arg or values other than 0/1 reset to style
                     if (val === "0") currentBold = false
-                    else if (val === "1" || (val === "" && tag.raw === "\\b")) currentBold = true
-                    else {
-                        const w = parseInt(val, 10)
-                        currentBold = !isNaN(w) && w > 0
-                    }
+                    else if (val === "1") currentBold = true
+                    else currentBold = activeStyle.Bold
                 } else if (name === "i") {
                     if (val === "0") currentItalic = false
-                    else if (val === "1" || (val === "" && tag.raw === "\\i")) currentItalic = true
-                    else currentItalic = val !== "0" && val !== ""
+                    else if (val === "1") currentItalic = true
+                    else currentItalic = activeStyle.Italic
                 } else if (name === "u") {
                     if (val === "0") currentUnderline = false
-                    else if (val === "1" || (val === "" && tag.raw === "\\u")) currentUnderline = true
-                    else currentUnderline = val !== "0" && val !== ""
+                    else if (val === "1") currentUnderline = true
+                    else currentUnderline = activeStyle.Underline
                 } else if (name === "c" || name === "1c") {
-                    currentColor = val.length > 0 ? val : baseStyle.PrimaryColour
-                    currentForeAlpha = undefined // Reset alpha when color changes
+                    // YTSubConverter preserves the active alpha byte when changing color
+                    currentColor = val.length > 0 ? val : activeStyle.PrimaryColour
                 } else if (name === "3c") {
-                    currentOutlineColor = val.length > 0 ? val : baseStyle.OutlineColour
-                    currentOutlineAlpha = undefined
+                    currentOutlineColor = val.length > 0 ? val : activeStyle.OutlineColour
                 } else if (name === "4c") {
-                    currentBackColor = val.length > 0 ? val : baseStyle.BackColour
-                    currentBackAlpha = undefined
+                    currentBackColor = val.length > 0 ? val : activeStyle.BackColour
                 } else if (name === "1a") {
-                    currentForeAlpha = val.length > 0 ? parseAssAlpha(val) : undefined
+                    // AssForeAlphaTagHandler: empty arg resets to style alpha even
+                    // when \1c is currently overriding the color.
+                    currentForeAlpha =
+                        val.length > 0 ? parseAssAlpha(val) : parseAssColor(activeStyle.PrimaryColour, false).opacity
                 } else if (name === "3a") {
-                    currentOutlineAlpha = val.length > 0 ? parseAssAlpha(val) : undefined
+                    currentOutlineAlpha =
+                        val.length > 0 ? parseAssAlpha(val) : parseAssColor(activeStyle.OutlineColour, false).opacity
                 } else if (name === "4a") {
-                    currentBackAlpha = val.length > 0 ? parseAssAlpha(val) : undefined
+                    currentBackAlpha =
+                        val.length > 0 ? parseAssAlpha(val) : parseAssColor(activeStyle.BackColour, false).opacity
                 } else if (name === "an") {
                     const parsedAn = parseInt(val, 10)
                     if (parsedAn >= 1 && parsedAn <= 9) {
@@ -592,7 +620,7 @@ function parseEventContent(text: string, baseStyle: AssStyle, options: YttExport
                 const outlineC = parseAssColor(currentOutlineColor, options.useOffWhite)
                 const backC = parseAssColor(currentBackColor, options.useOffWhite)
                 const fsId = getYouTubeFontStyleId(currentFontName)
-                const sz = getYouTubeFontScale(currentFontSize, baseStyle.FontSize || 48)
+                const sz = getYouTubeFontScale(currentFontSize, activeStyle.FontSize || 48)
 
                 // Apply alpha overrides if present
                 const foreOpacity = currentForeAlpha ?? fc.opacity
@@ -731,7 +759,7 @@ export function convertToYtt(track: AssTrack, options: Partial<YttExportOptions>
         if (event.End <= event.Start) continue
 
         const style = styleMap.get(event.Style) || defaultStyle
-        const parsed = parseEventContent(event.Text, style, opts)
+        const parsed = parseEventContent(event.Text, style, opts, styleMap)
 
         if (parsed.spans.length === 0) continue
 
