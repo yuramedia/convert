@@ -14,6 +14,7 @@
 import { type AssTrack } from "../ass-parser"
 import { tokenizeText } from "../ass-tags"
 import { type SrtEntry, writeSrt, reindex } from "../srt-writer"
+import { trimPreservingNbsp } from "../utils"
 import { isLikelySign } from "./normal-srt"
 
 export interface KeepTsOptions {
@@ -109,7 +110,7 @@ export function convertKeepTs(track: AssTrack, options: KeepTsOptions = DEFAULT_
         // Process text — preserve all override tags, just handle \N/\n/\h
         let text = processTextKeepTags(event.Text, defaultAlignment, options.injectAn2)
 
-        text = text.trim()
+        text = trimPreservingNbsp(text)
         if (!text) continue
 
         entries.push({

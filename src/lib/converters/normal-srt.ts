@@ -12,6 +12,7 @@
 import { type AssTrack, type AssStyle } from "../ass-parser"
 import { convertTagsToHtml, stripTags, tokenizeText, type TextSegment } from "../ass-tags"
 import { type SrtEntry, writeSrt, mergeduplicates, reindex } from "../srt-writer"
+import { trimPreservingNbsp } from "../utils"
 
 export interface NormalSrtOptions {
     useHtmlTags?: boolean
@@ -235,7 +236,7 @@ export function convertNormalSrt(track: AssTrack, options: NormalSrtOptions = DE
             text = stripTags(processedSegments)
         }
 
-        text = text.trim()
+        text = trimPreservingNbsp(text)
         if (fullOptions.stripEmptyLines && !text) continue
 
         // When mergeSignLines is enabled, collect sign entries separately for merge
