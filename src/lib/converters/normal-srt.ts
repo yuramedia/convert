@@ -49,8 +49,8 @@ export interface NormalSrtOptions {
     gapUnit?: "ms" | "frames"
     /** FPS for frame calculations. Default 23.976023976 (24000/1001). */
     fps?: number
-    /** SubtitleEdit FixShortDisplayTimes minimum display duration in ms (default 1000).
-     *  Set 0 to disable the second timing pass. */
+    /** SubtitleEdit FixShortDisplayTimes minimum display duration in ms (default 0 = disabled).
+     *  Set 1000 to match SubtitleEdit's SubtitleMinimumDisplayMilliseconds. */
     minDisplayMs?: number
     /** Allow moving a too-short cue's StartTime earlier when there is no room to extend its end (default true). */
     allowMoveStartTime?: boolean
@@ -73,7 +73,7 @@ export const DEFAULT_NORMAL_OPTIONS: Required<NormalSrtOptions> = {
     minGap: 2,
     gapUnit: "frames",
     fps: 23.976023976, // Accurate 24000/1001
-    minDisplayMs: 1000, // SubtitleEdit SubtitleMinimumDisplayMilliseconds
+    minDisplayMs: 0, // Opt-in SubtitleEdit FixShortDisplayTimes; 0 = vendor gap-only
     allowMoveStartTime: true,
     onTimingWarning: () => {}
 }
@@ -326,7 +326,7 @@ export function convertNormalSrt(track: AssTrack, options: NormalSrtOptions = DE
               ? true
               : (fullOptions.enableFrameGap ?? false)
 
-    if (enableFrameGap && (snapMs > 0 || minGapMs > 0 || (fullOptions.minDisplayMs ?? 1000) > 0)) {
+    if (enableFrameGap && (snapMs > 0 || minGapMs > 0 || (fullOptions.minDisplayMs ?? 0) > 0)) {
         // Entries are sorted by start time. SubtitleEdit separates fixing short gaps
         // from fixing short display times into two independent passes.
         const minBetweenMs = minGapMs > 0 ? minGapMs : MIN_BETWEEN_LINES_MS
@@ -357,7 +357,7 @@ export function convertNormalSrt(track: AssTrack, options: NormalSrtOptions = DE
 
         // Pass 2: FixShortDisplayTimes — extend cues shorter than minDisplayMs when
         // there is room before the next cue, optionally moving StartTime earlier.
-        const minDisplayMs = fullOptions.minDisplayMs ?? 1000
+        const minDisplayMs = fullOptions.minDisplayMs ?? 0
         if (minDisplayMs > 0) {
             for (let i = 0; i < entries.length; i++) {
                 const p = entries[i]

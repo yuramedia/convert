@@ -138,6 +138,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             ...opts,
             snapThreshold: 0,
             minGap: 100,
+            minDisplayMs: 1000,
             onTimingWarning: m => warnings.push(m)
         })
         // A cannot reach 1000ms (no room before B) -> warned; B extended to 1200ms
@@ -158,7 +159,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             ...opts,
             enableFrameGap: true,
             snapThreshold: 0,
-            minGap: 0
+            minGap: 0,
+            minDisplayMs: 1000
         })
         expect(srt).toContain("00:00:01,000 --> 00:00:02,000")
     })
@@ -175,6 +177,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             enableFrameGap: true,
             snapThreshold: 0,
             minGap: 0,
+            minDisplayMs: 1000,
             allowMoveStartTime: true
         })
         // minBetween = 24ms -> end = 2000 - 24 = 1976, start = 1976 - 1000 = 976
@@ -214,5 +217,28 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         })
         // Legacy snap still closes the 100ms gap (explicitly non-SubtitleEdit)
         expect(srt).toContain("00:00:00,000 --> 00:00:10,100")
+    })
+
+    it("defaults to vendor 2-frame gap only (minDisplayMs = 0)", () => {
+        const track = parseAss(
+            makeAss([
+                ["0:00:01.00", "0:00:02.00", "Short A"],
+                ["0:00:02.04", "0:00:03.00", "B"],
+                ["0:00:05.00", "0:00:05.10", "Short C"]
+            ])
+        )
+        const srt = convertNormalSrt(track, {
+            useHtmlTags: false,
+            keepAlignment: false,
+            enableFrameGap: true,
+            minGap: 2,
+            gapUnit: "frames",
+            fps: 23.976023976,
+            snapThreshold: 0
+        })
+        // Gap A->B was 40ms (~1 frame), shortened to 2 frames (~83ms)
+        expect(srt).toContain("00:00:01,000 --> 00:00:01,957")
+        // Short C (100ms) is NOT stretched because minDisplayMs defaults to 0
+        expect(srt).toContain("00:00:05,000 --> 00:00:05,100")
     })
 })

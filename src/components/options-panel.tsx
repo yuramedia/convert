@@ -924,13 +924,13 @@ export default function OptionsPanel({
                                     <div className="flex-1">
                                         <FieldLabel>Minimum Display Time (FixShortDisplayTimes)</FieldLabel>
                                         <FieldDescription>
-                                            Extend cues shorter than this (SubtitleEdit default 1000 ms; 0 disables).
+                                            0 = off (vendor gap-only); 1000 ms = SubtitleEdit FixShortDisplayTimes.
                                         </FieldDescription>
                                     </div>
                                     <Input
                                         type="number"
                                         className="w-[100px]"
-                                        value={normalOptions.minDisplayMs ?? 1000}
+                                        value={normalOptions.minDisplayMs ?? 0}
                                         onChange={e =>
                                             setNormalOptions({
                                                 ...normalOptions,
