@@ -236,11 +236,11 @@ export default function FileDropzone({ files, onFilesAdded, onRemoveFile, onMapF
 
             {files.length > 0 ? (
                 <Card
-                    className="p-4 bg-zinc-950 border-zinc-800 animate-in fade-in duration-300"
+                    className="p-4 bg-card border-border animate-in fade-in duration-300"
                     as="section"
                     aria-label={`Uploaded files (${files.length})`}
                 >
-                    <div className="flex items-center justify-between mb-4 pb-2 border-b border-zinc-900">
+                    <div className="flex items-center justify-between mb-4 pb-2 border-b border-border">
                         <span
                             className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
                             aria-hidden="true"
@@ -250,7 +250,7 @@ export default function FileDropzone({ files, onFilesAdded, onRemoveFile, onMapF
                         <Button
                             variant="ghost"
                             size="sm"
-                            className="text-[10px] h-6 px-2 text-zinc-500 hover:text-zinc-300 uppercase tracking-wider font-bold"
+                            className="text-[10px] h-6 px-2 text-muted-foreground hover:text-foreground uppercase tracking-wider font-bold"
                             onClick={() => {
                                 if (window.confirm("Remove all uploaded files? This cannot be undone.")) {
                                     onClear()
@@ -367,7 +367,7 @@ const FileRow = memo(function FileRow({
                         variant="secondary"
                         onClick={() => onMap(file.id)}
                         aria-label={`Map columns for ${file.name}`}
-                        className="h-7 px-2.5 text-[10px] font-bold text-amber-500 bg-amber-500/5 border border-amber-500/20 hover:bg-amber-500/10"
+                        className="h-7 px-2.5 text-[10px] font-bold text-warning bg-warning/5 border border-warning/30 hover:bg-warning/10"
                     >
                         Map Columns
                         <ArrowRight size={10} className="ml-1" aria-hidden="true" />
@@ -379,9 +379,9 @@ const FileRow = memo(function FileRow({
                     size="icon"
                     onClick={() => onRemove(file.id)}
                     aria-label={`Remove ${file.name}`}
-                    className="h-7 w-7 rounded-full hover:bg-zinc-900 after:absolute after:-inset-x-2 after:-inset-y-2 relative"
+                    className="h-7 w-7 rounded-full hover:bg-muted after:absolute after:-inset-x-2 after:-inset-y-2 relative"
                 >
-                    <X size={14} className="text-zinc-500 hover:text-zinc-300" aria-hidden="true" />
+                    <X size={14} className="text-muted-foreground hover:text-foreground" aria-hidden="true" />
                 </Button>
             </div>
         </div>

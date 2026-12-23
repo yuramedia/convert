@@ -286,8 +286,8 @@ export default function QcPage() {
                     aria-busy={isLoading}
                     className={`w-full border-2 border-dashed rounded-xl transition-all duration-300 group ${
                         isDragOver
-                            ? "border-emerald-500 bg-emerald-500/5"
-                            : "border-zinc-800 bg-zinc-950 hover:border-zinc-700 hover:bg-zinc-900"
+                            ? "border-success bg-success/5"
+                            : "border-border bg-card hover:border-primary/50 hover:bg-muted/30"
                     } p-12 cursor-pointer flex flex-col items-center justify-center gap-2`}
                     onDragOver={e => {
                         e.preventDefault()
@@ -307,20 +307,22 @@ export default function QcPage() {
                         <Spinner className="size-5 text-success" />
                     ) : (
                         <div
-                            className="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center group-hover:scale-105 transition-transform"
+                            className="w-10 h-10 rounded-full bg-muted border border-border flex items-center justify-center group-hover:scale-105 transition-transform"
                             aria-hidden="true"
                         >
                             <Upload
                                 size={20}
-                                className="text-zinc-500 group-hover:text-emerald-500 transition-colors"
+                                className="text-muted-foreground group-hover:text-success transition-colors"
                             />
                         </div>
                     )}
                     <div className="space-y-0.5">
-                        <p className="text-sm font-bold text-zinc-300">
+                        <p className="text-sm font-bold text-foreground">
                             {isDragOver ? "Drop your subtitle file" : "Upload Subtitle Files"}
                         </p>
-                        <p className="text-xs text-zinc-500">Drag and drop .ass, .ssa, .srt here or click to browse</p>
+                        <p className="text-xs text-muted-foreground">
+                            Drag and drop .ass, .ssa, .srt here or click to browse
+                        </p>
                     </div>
                 </button>
             ) : (
@@ -329,12 +331,12 @@ export default function QcPage() {
                     <Card className="p-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <FileText size={16} className="text-emerald-500" />
-                                <span className="text-sm font-semibold text-zinc-200">{file.name}</span>
+                                <FileText size={16} className="text-success" />
+                                <span className="text-sm font-semibold text-foreground">{file.name}</span>
                                 <Badge variant="outline" className="text-[10px] uppercase">
                                     {file.format}
                                 </Badge>
-                                <span className="text-xs text-zinc-500">
+                                <span className="text-xs text-muted-foreground">
                                     {file.track.events.filter(e => e.type === "Dialogue").length} lines
                                 </span>
                             </div>
@@ -380,7 +382,7 @@ export default function QcPage() {
                                 {(["text", "punctuation", "timing", "formatting", "casing"] as QcCategory[]).map(
                                     category => (
                                         <div key={category} className="space-y-1">
-                                            <h4 className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-2">
+                                            <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
                                                 {CATEGORY_LABELS[category]}
                                             </h4>
                                             {QC_RULES.filter(r => r.category === category).map(rule => (
@@ -453,7 +455,7 @@ export default function QcPage() {
                             <div className="flex justify-end">
                                 <Button
                                     onClick={handleRerun}
-                                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 h-9 text-sm"
+                                    className="bg-success hover:bg-success/80 text-success-foreground font-bold px-6 h-9 text-sm"
                                 >
                                     Re-run Check
                                 </Button>
@@ -466,7 +468,7 @@ export default function QcPage() {
                         <div className="space-y-6 animate-in fade-in duration-500">
                             {/* Stats Bar */}
                             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                                <StatCard label="Total Issues" value={result.stats.total} className="text-zinc-200" />
+                                <StatCard label="Total Issues" value={result.stats.total} className="text-foreground" />
                                 <StatCard
                                     label="Errors"
                                     value={result.stats.errors}
@@ -502,7 +504,7 @@ export default function QcPage() {
                             {/* Category filter pills and Show Diff toggle */}
                             <div className="flex items-center justify-between gap-3 flex-wrap">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-600 mr-1">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mr-1">
                                         Filter:
                                     </span>
                                     <ToggleGroup
@@ -581,7 +583,7 @@ export default function QcPage() {
                                         </Table>
                                     </Card>
                                     {totalPages > 1 && (
-                                        <div className="flex items-center justify-between px-3 py-2 text-xs text-zinc-400 bg-zinc-900/40 rounded border border-zinc-900">
+                                        <div className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground bg-muted/40 rounded border border-border">
                                             <span>
                                                 Showing {Math.min((page - 1) * pageSize + 1, filteredIssues.length)}–
                                                 {Math.min(page * pageSize, filteredIssues.length)} of{" "}
@@ -597,7 +599,7 @@ export default function QcPage() {
                                                 >
                                                     Previous
                                                 </Button>
-                                                <span className="px-2 font-mono text-zinc-300">
+                                                <span className="px-2 font-mono text-foreground">
                                                     {page} / {totalPages}
                                                 </span>
                                                 <Button
@@ -615,7 +617,7 @@ export default function QcPage() {
                                 </div>
                             ) : (
                                 <Alert className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-                                    <CheckCircle2 size={28} className="text-emerald-500" />
+                                    <CheckCircle2 size={28} className="text-success" />
                                     <AlertTitle className="line-clamp-none text-sm font-semibold">
                                         {result.stats.total === 0
                                             ? "No issues found — your subtitle is clean!"
@@ -635,7 +637,7 @@ export default function QcPage() {
                                     <Button
                                         onClick={handleDownload}
                                         disabled={result.stats.fixable === 0}
-                                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 h-11"
+                                        className="bg-success hover:bg-success/80 text-success-foreground font-bold px-6 h-11"
                                     >
                                         <Download size={16} />
                                         Download Fixed File
@@ -672,7 +674,7 @@ function StatCard({
             aria-pressed={active}
             onClick={onClick}
             disabled={!onClick}
-            className={`h-auto flex-col gap-1 py-3 px-3 ${active ? "border-emerald-500/50 bg-emerald-500/5" : ""} ${
+            className={`h-auto flex-col gap-1 py-3 px-3 ${active ? "border-success/50 bg-success/5" : ""} ${
                 onClick ? "cursor-pointer" : "cursor-default"
             } ${className ?? ""}`}
         >
@@ -706,7 +708,7 @@ function IssueRow({
                         aria-label={`Apply fix: ${issue.message}`}
                     />
                 ) : (
-                    <span className="text-zinc-700">—</span>
+                    <span className="text-muted-foreground/50">—</span>
                 )}
             </TableCell>
             <TableCell>
@@ -728,26 +730,28 @@ function IssueRow({
                         {issue.fixed !== null ? (
                             <>
                                 <div className="flex items-start gap-2">
-                                    <span className="text-[10px] font-bold text-red-400/70 w-7 shrink-0 pt-0.5">
+                                    <span className="text-[10px] font-bold text-destructive/70 w-7 shrink-0 pt-0.5">
                                         OLD
                                     </span>
-                                    <code className="text-[11px] font-mono text-red-300/80 bg-red-500/5 px-2 py-0.5 rounded break-all leading-relaxed">
+                                    <code className="text-[11px] font-mono text-destructive/80 bg-destructive/5 px-2 py-0.5 rounded break-all leading-relaxed">
                                         {displayText(issue.original)}
                                     </code>
                                 </div>
                                 <div className="flex items-start gap-2">
-                                    <span className="text-[10px] font-bold text-emerald-400/70 w-7 shrink-0 pt-0.5">
+                                    <span className="text-[10px] font-bold text-success/70 w-7 shrink-0 pt-0.5">
                                         NEW
                                     </span>
-                                    <code className="text-[11px] font-mono text-emerald-300/80 bg-emerald-500/5 px-2 py-0.5 rounded break-all leading-relaxed">
+                                    <code className="text-[11px] font-mono text-success/80 bg-success/5 px-2 py-0.5 rounded break-all leading-relaxed">
                                         {displayText(issue.fixed)}
                                     </code>
                                 </div>
                             </>
                         ) : (
                             <div className="flex items-start gap-2">
-                                <span className="text-[10px] font-bold text-zinc-600 w-7 shrink-0 pt-0.5">LINE</span>
-                                <code className="text-[11px] font-mono text-muted-foreground bg-zinc-900/40 px-2 py-0.5 rounded break-all leading-relaxed">
+                                <span className="text-[10px] font-bold text-muted-foreground/70 w-7 shrink-0 pt-0.5">
+                                    LINE
+                                </span>
+                                <code className="text-[11px] font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded break-all leading-relaxed">
                                     {displayText(issue.original)}
                                 </code>
                             </div>

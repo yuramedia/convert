@@ -454,7 +454,7 @@ export default function Home() {
                                 <Button
                                     onClick={handleConvert}
                                     disabled={isConverting}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 h-11"
+                                    className="bg-primary hover:bg-primary/80 text-primary-foreground font-bold px-8 h-11"
                                 >
                                     {isConverting ? (
                                         <>

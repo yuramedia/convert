@@ -98,6 +98,7 @@ export function AppFooter({ className }: { className?: string }) {
                 <a
                     href="https://github.com/yuramedia/convert"
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="hover:text-primary transition-colors"
                 >
                     GitHub
@@ -106,6 +107,7 @@ export function AppFooter({ className }: { className?: string }) {
             <a
                 href="https://yuramedia.com"
                 target="_blank"
+                rel="noopener noreferrer"
                 className="text-center text-[10px] text-muted-foreground/60"
             >
                 &copy; {CURRENT_YEAR} Made with ❤️ by Yuramedia Link
