@@ -386,7 +386,10 @@ export default function QcPage() {
                                             {QC_RULES.filter(r => r.category === category).map(rule => (
                                                 <Field key={rule.id} orientation="horizontal" className="py-1">
                                                     <div className="flex-1 min-w-0">
-                                                        <FieldLabel className="text-xs font-medium text-zinc-300">
+                                                        <FieldLabel
+                                                            htmlFor={`qc-rule-${rule.id}`}
+                                                            className="text-xs font-medium text-foreground"
+                                                        >
                                                             {rule.name}
                                                         </FieldLabel>
                                                         <FieldDescription className="text-[10px] leading-tight truncate">
@@ -394,6 +397,7 @@ export default function QcPage() {
                                                         </FieldDescription>
                                                     </div>
                                                     <Switch
+                                                        id={`qc-rule-${rule.id}`}
                                                         size="sm"
                                                         checked={options.enabledRules.has(rule.id)}
                                                         onCheckedChange={() => toggleRule(rule.id)}
@@ -407,8 +411,9 @@ export default function QcPage() {
                             <Separator />
                             <FieldGroup className="flex-row gap-6 flex-wrap">
                                 <Field orientation="horizontal" className="flex-1 min-w-[180px]">
-                                    <FieldLabel>Max line length</FieldLabel>
+                                    <FieldLabel htmlFor="qc-max-line-length">Max line length</FieldLabel>
                                     <Input
+                                        id="qc-max-line-length"
                                         type="number"
                                         className="w-20 h-8 text-center"
                                         value={options.maxLineLength}
@@ -421,8 +426,9 @@ export default function QcPage() {
                                     />
                                 </Field>
                                 <Field orientation="horizontal" className="flex-1 min-w-[180px]">
-                                    <FieldLabel>Min gap (ms)</FieldLabel>
+                                    <FieldLabel htmlFor="qc-min-gap-ms">Min gap (ms)</FieldLabel>
                                     <Input
+                                        id="qc-min-gap-ms"
                                         type="number"
                                         className="w-20 h-8 text-center"
                                         value={options.minGapMs}
@@ -435,8 +441,9 @@ export default function QcPage() {
                                     />
                                 </Field>
                                 <Field orientation="horizontal" className="flex-1 min-w-[180px]">
-                                    <FieldLabel>Convert ... → …</FieldLabel>
+                                    <FieldLabel htmlFor="qc-convert-ellipsis">Convert ... → …</FieldLabel>
                                     <Switch
+                                        id="qc-convert-ellipsis"
                                         size="sm"
                                         checked={options.convertEllipsis}
                                         onCheckedChange={v => setOptions(prev => ({ ...prev, convertEllipsis: v }))}
@@ -531,10 +538,18 @@ export default function QcPage() {
                                     </ToggleGroup>
                                 </div>
                                 <Field orientation="horizontal" className="w-auto">
-                                    <FieldLabel className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                                    <FieldLabel
+                                        htmlFor="qc-show-diff"
+                                        className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+                                    >
                                         Show Diff
                                     </FieldLabel>
-                                    <Switch size="sm" checked={showDiff} onCheckedChange={setShowDiff} />
+                                    <Switch
+                                        id="qc-show-diff"
+                                        size="sm"
+                                        checked={showDiff}
+                                        onCheckedChange={setShowDiff}
+                                    />
                                 </Field>
                             </div>
 
