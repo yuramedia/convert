@@ -1,26 +1,29 @@
-import { Layers } from "lucide-react"
+import { Cpu, Layers } from "lucide-react"
+import { AppHeader, PageShell } from "@/components/app-chrome"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 export default function NotFoundContent() {
     return (
-        <main className="flex-1 flex flex-col items-center justify-center gap-6 p-12 text-center">
-            <div className="w-10 h-10 rounded bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-900/20">
-                <Layers size={18} className="text-white" />
+        <PageShell
+            current="converter"
+            header={
+                <AppHeader
+                    title="Page"
+                    titleAccent="Not Found"
+                    description="The page you are looking for does not exist."
+                    primaryIcon={<Layers size={18} />}
+                    secondaryIcon={<Cpu size={18} />}
+                />
+            }
+            className="items-center justify-center text-center"
+        >
+            <div className="space-y-4">
+                <p className="text-6xl font-extrabold tracking-tight text-foreground/20">404</p>
+                <a href="/" className={cn(buttonVariants({ variant: "default", size: "lg" }), "font-bold")}>
+                    Back to converter
+                </a>
             </div>
-            <div className="space-y-2">
-                <h1 className="text-5xl font-extrabold tracking-tight text-zinc-50">404</h1>
-                <p className="text-sm text-zinc-500">Page not found.</p>
-            </div>
-            <a
-                href="/"
-                className={cn(
-                    buttonVariants({ variant: "default", size: "default" }),
-                    "bg-blue-600 hover:bg-blue-700 text-white font-bold"
-                )}
-            >
-                Back to converter
-            </a>
-        </main>
+        </PageShell>
     )
 }

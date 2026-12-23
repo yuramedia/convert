@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react"
-import { Layers, Info, Cpu, ShieldCheck } from "lucide-react"
+import { Cpu, Layers } from "lucide-react"
 import { toast } from "sonner"
+import { AppHeader, PageShell } from "@/components/app-chrome"
 import { Toaster } from "@/components/ui/sonner"
 import FileDropzone, { type OutputFormat, type QueuedFile } from "@/components/file-dropzone"
 import ModeSelector, { type ConversionMode } from "@/components/mode-selector"
@@ -24,8 +25,6 @@ import type { ColumnMapping } from "@/lib/spreadsheet-parser"
 import type { AssTrack } from "@/lib/ass-parser"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-
-const CURRENT_YEAR = new Date().getFullYear()
 
 export default function Home() {
     const [files, setFiles] = useState<QueuedFile[]>([])
@@ -391,44 +390,18 @@ export default function Home() {
     const convertibleCount = files.filter(f => f.status === "ready" || f.status === "converted").length
 
     return (
-        <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-12 flex flex-col gap-10 relative z-10">
-            <div className="flex justify-end gap-4">
-                <a
-                    href="/qc/"
-                    className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-emerald-500 transition-colors"
-                >
-                    <ShieldCheck size={14} />
-                    Quality Check
-                </a>
-                <a
-                    href="/about/"
-                    className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-blue-500 transition-colors"
-                >
-                    <Info size={14} />
-                    About
-                </a>
-            </div>
-
-            {/* Header */}
-            <header className="flex flex-col items-center text-center space-y-4">
-                <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-900/20">
-                        <Layers size={18} className="text-white" />
-                    </div>
-                    <div className="w-8 h-8 rounded bg-red-600 flex items-center justify-center shadow-lg shadow-red-900/20">
-                        <Cpu size={18} className="text-white" />
-                    </div>
-                </div>
-                <div>
-                    <h1 className="text-3xl font-extrabold tracking-tight text-zinc-50 uppercase">
-                        Yuuume ASS <span className="text-blue-500">Converter</span>
-                    </h1>
-                    <p className="text-sm text-zinc-500 font-medium">
-                        Optimized for subbing workflows. Fully client-side.
-                    </p>
-                </div>
-            </header>
-
+        <PageShell
+            current="converter"
+            header={
+                <AppHeader
+                    title="Yuuume ASS"
+                    titleAccent="Converter"
+                    description="Optimized for subbing workflows. Fully client-side."
+                    primaryIcon={<Layers size={18} />}
+                    secondaryIcon={<Cpu size={18} />}
+                />
+            }
+        >
             {/* Main Form Area */}
             <div className="flex flex-col gap-6">
                 <FileDropzone
@@ -481,7 +454,7 @@ export default function Home() {
                                 <Button
                                     onClick={handleConvert}
                                     disabled={isConverting}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 h-11"
+                                    className="bg-primary hover:bg-primary/80 text-primary-foreground font-bold px-8 h-11"
                                 >
                                     {isConverting ? (
                                         <>
@@ -510,23 +483,7 @@ export default function Home() {
                 onUpdateXlsxData={handleUpdateXlsxData}
             />
 
-            {/* Footer */}
-            <footer className="mt-auto pt-16 pb-8 border-t border-zinc-900 flex flex-col md:flex-row justify-between items-center gap-4 text-[11px] font-medium text-zinc-600 uppercase tracking-wider">
-                <div className="flex gap-6">
-                    <a
-                        href="https://github.com/yuramedia/convert"
-                        target="_blank"
-                        className="hover:text-blue-500 transition-colors"
-                    >
-                        GitHub
-                    </a>
-                </div>
-                <a href="https://yuramedia.com" target="_blank" className="text-center text-[10px] text-zinc-500">
-                    &copy; {CURRENT_YEAR} Made with ❤️ by Yuramedia Link
-                </a>
-                <p>No data uploaded. Privacy guaranteed.</p>
-            </footer>
             <Toaster position="bottom-right" richColors={false} />
-        </main>
+        </PageShell>
     )
 }
