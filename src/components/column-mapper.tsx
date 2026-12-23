@@ -59,7 +59,7 @@ function MappingSelect({ id, label, value, onChange, noneLabel, headers, disable
 const COLUMN_BADGES: Partial<Record<keyof ColumnMapping, { label: string; className: string }>> = {
     text: { label: "Text", className: "bg-success/10 text-success border-success/30" },
     start: { label: "Start", className: "bg-info/10 text-info border-info/30" },
-    end: { label: "End", className: "bg-destructive/10 text-destructive border-destructive/30" },
+    end: { label: "End", className: "bg-destructive/10 text-destructive-foreground border-destructive/30" },
     duration: { label: "Dur", className: "bg-warning/10 text-warning border-warning/30" }
 }
 

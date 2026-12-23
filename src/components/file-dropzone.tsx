@@ -315,8 +315,8 @@ const FileRow = memo(function FileRow({
         },
         error: {
             text: file.error || "Error",
-            class: "bg-destructive/10 text-destructive border-destructive/30",
-            icon: <AlertCircle size={14} className="text-destructive" aria-hidden="true" />
+            class: "bg-destructive/10 text-destructive-foreground border-destructive/30",
+            icon: <AlertCircle size={14} className="text-destructive-foreground" aria-hidden="true" />
         }
     }
 

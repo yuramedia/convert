@@ -53,9 +53,9 @@ interface LoadedFile {
 
 const SEVERITY_CONFIG: Record<QcSeverity, { color: string; bg: string; icon: React.ReactNode; label: string }> = {
     error: {
-        color: "text-destructive",
+        color: "text-destructive-foreground",
         bg: "bg-destructive/10 border-destructive/30",
-        icon: <X size={14} className="text-destructive" />,
+        icon: <X size={14} className="text-destructive-foreground" />,
         label: "Error"
     },
     warning: {
@@ -472,7 +472,7 @@ export default function QcPage() {
                                 <StatCard
                                     label="Errors"
                                     value={result.stats.errors}
-                                    className="text-destructive"
+                                    className="text-destructive-foreground"
                                     onClick={() => {
                                         setFilterSeverity(filterSeverity === "error" ? "all" : "error")
                                         setPage(1)
@@ -730,10 +730,10 @@ function IssueRow({
                         {issue.fixed !== null ? (
                             <>
                                 <div className="flex items-start gap-2">
-                                    <span className="text-[10px] font-bold text-destructive/70 w-7 shrink-0 pt-0.5">
+                                    <span className="text-[10px] font-bold text-destructive-foreground/70 w-7 shrink-0 pt-0.5">
                                         OLD
                                     </span>
-                                    <code className="text-[11px] font-mono text-destructive/80 bg-destructive/5 px-2 py-0.5 rounded break-all leading-relaxed">
+                                    <code className="text-[11px] font-mono text-destructive-foreground/80 bg-destructive/5 px-2 py-0.5 rounded break-all leading-relaxed">
                                         {displayText(issue.original)}
                                     </code>
                                 </div>
