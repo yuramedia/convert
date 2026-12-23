@@ -243,7 +243,7 @@ function SrtTableView({ entries, onUpdate }: SrtTableViewProps) {
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="rounded-lg border bg-card max-h-[450px]">
+            <div className="rounded-lg border bg-card max-h-[450px] overflow-y-auto">
                 <Table className="text-xs" aria-label="Editable subtitle preview">
                     <TableHeader>
                         <TableRow className="bg-muted/50 hover:bg-muted/50 sticky top-0 z-10 backdrop-blur-md">
@@ -342,7 +342,7 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="rounded-lg border bg-card max-h-[450px]">
+            <div className="rounded-lg border bg-card max-h-[450px] overflow-y-auto">
                 <Table className="text-xs" aria-label={`Editable preview of ${fileName}`}>
                     <TableHeader>
                         <TableRow className="bg-muted/50 hover:bg-muted/50 sticky top-0 z-10 backdrop-blur-md">
