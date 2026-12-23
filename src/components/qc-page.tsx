@@ -7,15 +7,14 @@ import {
     Upload,
     FileText,
     X,
-    ArrowLeft,
     Download,
     CheckCircle2,
     AlertTriangle,
     Info,
     RotateCcw,
-    Settings2,
-    Loader2
+    Settings2
 } from "lucide-react"
+import { AppHeader, PageShell } from "@/components/app-chrome"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,6 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
+import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -41,8 +41,6 @@ import {
     type QcSeverity
 } from "@/lib/qc-rules"
 
-const CURRENT_YEAR = new Date().getFullYear()
-
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 interface LoadedFile {
@@ -55,21 +53,21 @@ interface LoadedFile {
 
 const SEVERITY_CONFIG: Record<QcSeverity, { color: string; bg: string; icon: React.ReactNode; label: string }> = {
     error: {
-        color: "text-red-400",
-        bg: "bg-red-500/10 border-red-500/20",
-        icon: <X size={14} className="text-red-400" />,
+        color: "text-destructive",
+        bg: "bg-destructive/10 border-destructive/30",
+        icon: <X size={14} className="text-destructive" />,
         label: "Error"
     },
     warning: {
-        color: "text-amber-400",
-        bg: "bg-amber-500/10 border-amber-500/20",
-        icon: <AlertTriangle size={14} className="text-amber-400" />,
+        color: "text-warning",
+        bg: "bg-warning/10 border-warning/30",
+        icon: <AlertTriangle size={14} className="text-warning" />,
         label: "Warning"
     },
     info: {
-        color: "text-blue-400",
-        bg: "bg-blue-500/10 border-blue-500/20",
-        icon: <Info size={14} className="text-blue-400" />,
+        color: "text-info",
+        bg: "bg-info/10 border-info/30",
+        icon: <Info size={14} className="text-info" />,
         label: "Info"
     }
 }
@@ -267,45 +265,19 @@ export default function QcPage() {
     // ─── Render ──────────────────────────────────────────────────────────────
 
     return (
-        <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-12 flex flex-col gap-10 relative z-10">
-            {/* Top nav — matches home page */}
-            <div className="flex justify-end gap-4">
-                <a
-                    href="/"
-                    className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-blue-500 transition-colors"
-                >
-                    <ArrowLeft size={14} />
-                    Back to Converter
-                </a>
-                <a
-                    href="/about/"
-                    className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-blue-500 transition-colors"
-                >
-                    <Info size={14} />
-                    About
-                </a>
-            </div>
-
-            {/* Header — matches home page icon-square layout */}
-            <header className="flex flex-col items-center text-center space-y-4">
-                <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-900/20">
-                        <ShieldCheck size={18} className="text-white" />
-                    </div>
-                    <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-900/20">
-                        <FileSearch size={18} className="text-white" />
-                    </div>
-                </div>
-                <div>
-                    <h1 className="text-3xl font-extrabold tracking-tight text-zinc-50 uppercase">
-                        Subtitle <span className="text-emerald-500">Quality Check</span>
-                    </h1>
-                    <p className="text-sm text-zinc-500 font-medium">
-                        Detect and auto-fix common subtitle errors. Client-side, zero server.
-                    </p>
-                </div>
-            </header>
-
+        <PageShell
+            current="qc"
+            header={
+                <AppHeader
+                    title="Subtitle"
+                    titleAccent="Quality Check"
+                    description="Detect and auto-fix common subtitle errors. Client-side, zero server."
+                    primaryIcon={<ShieldCheck size={18} />}
+                    secondaryIcon={<FileSearch size={18} />}
+                    accent="success"
+                />
+            }
+        >
             <Input ref={inputRef} type="file" accept=".ass,.ssa,.srt" className="hidden" onChange={handleFileInput} />
             {!file ? (
                 <button
@@ -332,7 +304,7 @@ export default function QcPage() {
                     }}
                 >
                     {isLoading ? (
-                        <Loader2 size={20} className="animate-spin text-emerald-500" aria-hidden="true" />
+                        <Spinner className="size-5 text-success" />
                     ) : (
                         <div
                             className="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center group-hover:scale-105 transition-transform"
@@ -491,7 +463,7 @@ export default function QcPage() {
                                 <StatCard
                                     label="Errors"
                                     value={result.stats.errors}
-                                    className="text-red-400"
+                                    className="text-destructive"
                                     onClick={() => {
                                         setFilterSeverity(filterSeverity === "error" ? "all" : "error")
                                         setPage(1)
@@ -501,7 +473,7 @@ export default function QcPage() {
                                 <StatCard
                                     label="Warnings"
                                     value={result.stats.warnings}
-                                    className="text-amber-400"
+                                    className="text-warning"
                                     onClick={() => {
                                         setFilterSeverity(filterSeverity === "warning" ? "all" : "warning")
                                         setPage(1)
@@ -511,18 +483,14 @@ export default function QcPage() {
                                 <StatCard
                                     label="Info"
                                     value={result.stats.info}
-                                    className="text-blue-400"
+                                    className="text-info"
                                     onClick={() => {
                                         setFilterSeverity(filterSeverity === "info" ? "all" : "info")
                                         setPage(1)
                                     }}
                                     active={filterSeverity === "info"}
                                 />
-                                <StatCard
-                                    label="Auto-fixable"
-                                    value={result.stats.fixable}
-                                    className="text-emerald-400"
-                                />
+                                <StatCard label="Auto-fixable" value={result.stats.fixable} className="text-success" />
                             </div>
                             {/* Category filter pills and Show Diff toggle */}
                             <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -663,24 +631,7 @@ export default function QcPage() {
                     )}
                 </div>
             )}
-
-            {/* Footer — matches home page */}
-            <footer className="mt-auto pt-16 pb-8 border-t border-zinc-900 flex flex-col md:flex-row justify-between items-center gap-4 text-[11px] font-medium text-zinc-600 uppercase tracking-wider">
-                <div className="flex gap-6">
-                    <a
-                        href="https://github.com/yuramedia/convert"
-                        target="_blank"
-                        className="hover:text-blue-500 transition-colors"
-                    >
-                        GitHub
-                    </a>
-                </div>
-                <a href="https://yuramedia.com" target="_blank" className="text-center text-[10px] text-zinc-500">
-                    &copy; {CURRENT_YEAR} Made with ❤️ by Yuramedia Link
-                </a>
-                <p>No data uploaded. Privacy guaranteed.</p>
-            </footer>
-        </main>
+        </PageShell>
     )
 }
 

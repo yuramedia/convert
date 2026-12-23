@@ -2,9 +2,16 @@
 
 import { Copy, Download, Check, FileCode, AlertCircle, Table2, Code, Pencil } from "lucide-react"
 import { useState, useMemo, useCallback, useRef, useEffect } from "react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { type OutputFormat, type QueuedFile } from "./file-dropzone"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Textarea } from "@/components/ui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { type QueuedFile } from "./file-dropzone"
 import { parseSrtCues, parseSrtTimestamp, tryParseSrtTimestamp } from "@/lib/srt-parser"
 import { formatSrtTimestamp, writeSrt, type SrtEntry } from "@/lib/srt-writer"
 import { cn } from "@/lib/utils"
@@ -80,7 +87,6 @@ function EditableCell({
             // Validate timecode format if this is a timecode cell.
             // tryParse distinguishes invalid input from a genuine 00:00:00,000.
             if (isTimecode && tryParseSrtTimestamp(trimmed) === null) {
-                // Invalid format — revert
                 setEditValue(value)
                 setEditing(false)
                 return
@@ -125,51 +131,53 @@ function EditableCell({
             onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setEditValue(e.target.value),
             onBlur: commit,
             onKeyDown: handleKeyDown,
-            className: `w-full bg-zinc-900 border border-blue-500/50 rounded px-2 py-1 text-xs text-zinc-200 outline-none focus:ring-1 focus:ring-blue-500/30 ${isTimecode ? "font-mono tabular-nums" : ""}`,
             autoComplete: "off" as const,
-            spellCheck: false
-        }
-
-        if (multiline) {
-            return (
-                <td className={cn(className, "p-0")}>
-                    <textarea
-                        ref={inputRef as React.RefObject<HTMLTextAreaElement>}
-                        {...sharedProps}
-                        rows={Math.max(2, editValue.split("\n").length)}
-                        className={cn(sharedProps.className, "resize-y min-h-[2rem]")}
-                    />
-                </td>
-            )
+            spellCheck: false,
+            className: cn("h-8", isTimecode && "font-mono tabular-nums")
         }
 
         return (
-            <td className={cn(className, "p-0")}>
-                <input ref={inputRef as React.RefObject<HTMLInputElement>} type="text" {...sharedProps} />
-            </td>
+            <TableCell className={cn("p-0", className)}>
+                {multiline ? (
+                    <Textarea
+                        ref={inputRef as React.RefObject<HTMLTextAreaElement>}
+                        {...sharedProps}
+                        rows={Math.max(2, editValue.split("\n").length)}
+                        className={cn(sharedProps.className, "min-h-[2rem] resize-y rounded-none border-primary/50")}
+                    />
+                ) : (
+                    <Input
+                        ref={inputRef as React.RefObject<HTMLInputElement>}
+                        type="text"
+                        {...sharedProps}
+                        className={cn(sharedProps.className, "rounded-none border-primary/50")}
+                    />
+                )}
+            </TableCell>
         )
     }
 
     return (
-        <td className={cn("group/cell relative p-0", className, modified && "bg-blue-500/5")}>
-            <button
+        <TableCell className={cn("group/cell relative p-0", className, modified && "bg-primary/5")}>
+            <Button
                 type="button"
+                variant="ghost"
                 onClick={startEditing}
                 onKeyDown={handleCellKeyDown}
                 aria-label={ariaLabel ?? "Edit cell"}
                 title="Click to edit"
-                className="block w-full cursor-pointer px-3 py-3 text-left"
+                className="block h-auto w-full justify-start rounded-none px-3 py-3 font-normal"
             >
-                <span className={isTimecode ? "font-mono tabular-nums" : ""}>
-                    {value || <span className="text-zinc-700 italic">empty</span>}
+                <span className={cn("truncate", isTimecode && "font-mono tabular-nums")}>
+                    {value || <span className="italic text-muted-foreground/60">empty</span>}
                 </span>
-            </button>
-            <Pencil
-                size={10}
-                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-zinc-700 opacity-0 group-hover/cell:opacity-100 transition-opacity"
-                aria-hidden="true"
-            />
-        </td>
+                <Pencil
+                    size={10}
+                    className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground/50 opacity-0 group-hover/cell:opacity-100 transition-opacity"
+                    aria-hidden="true"
+                />
+            </Button>
+        </TableCell>
     )
 }
 
@@ -192,7 +200,6 @@ function SrtTableView({ entries, onUpdate }: SrtTableViewProps) {
     const pageSize = 100
     const totalPages = Math.ceil(entries.length / pageSize) || 1
 
-    // Safety clamp: if the entry count shrinks below the current page, snap back
     const [lastTotalPages, setLastTotalPages] = useState(totalPages)
     if (totalPages !== lastTotalPages) {
         setLastTotalPages(totalPages)
@@ -224,105 +231,76 @@ function SrtTableView({ entries, onUpdate }: SrtTableViewProps) {
     )
 
     if (entries.length === 0) {
-        return <p className="text-zinc-500 text-xs text-center py-8">No entries to display.</p>
+        return (
+            <Empty>
+                <EmptyHeader>
+                    <EmptyTitle>No entries to display</EmptyTitle>
+                    <EmptyDescription>Convert a subtitle file to see editable cues here.</EmptyDescription>
+                </EmptyHeader>
+            </Empty>
+        )
     }
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="overflow-x-auto rounded-lg border border-zinc-900 bg-zinc-950 max-h-[450px]">
-                <table className="w-full text-left border-collapse text-xs" aria-label="Editable subtitle preview">
-                    <caption className="sr-only">Converted subtitle data — click any cell to edit</caption>
-                    <thead>
-                        <tr className="bg-zinc-900/50 border-b border-zinc-900 sticky top-0 z-10 backdrop-blur-md">
-                            <th
-                                scope="col"
-                                className="p-3 font-bold text-zinc-300 uppercase tracking-wider border-r border-zinc-900 w-[50px] text-center"
-                            >
+            <div className="rounded-lg border bg-card max-h-[450px]">
+                <Table className="text-xs" aria-label="Editable subtitle preview">
+                    <TableHeader>
+                        <TableRow className="bg-muted/50 hover:bg-muted/50 sticky top-0 z-10 backdrop-blur-md">
+                            <TableHead className="p-3 font-bold uppercase tracking-wider border-r w-[50px] text-center">
                                 No.
-                            </th>
-                            <th
-                                scope="col"
-                                className="p-3 font-bold text-zinc-300 uppercase tracking-wider border-r border-zinc-900 w-[140px]"
-                            >
+                            </TableHead>
+                            <TableHead className="p-3 font-bold uppercase tracking-wider border-r w-[140px]">
                                 Timecode In
-                            </th>
-                            <th
-                                scope="col"
-                                className="p-3 font-bold text-zinc-300 uppercase tracking-wider border-r border-zinc-900 w-[140px]"
-                            >
+                            </TableHead>
+                            <TableHead className="p-3 font-bold uppercase tracking-wider border-r w-[140px]">
                                 Timecode Out
-                            </th>
-                            <th scope="col" className="p-3 font-bold text-zinc-300 uppercase tracking-wider">
-                                Subtitle
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
+                            </TableHead>
+                            <TableHead className="p-3 font-bold uppercase tracking-wider">Subtitle</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                         {visibleEntries.map(({ entry, globalIndex }) => (
-                            <tr
-                                key={`${entry.index}-${globalIndex}`}
-                                className="border-b border-zinc-900/50 hover:bg-zinc-900/20 last:border-0 transition-colors"
-                            >
-                                <td className="p-3 text-zinc-600 text-center font-mono tabular-nums border-r border-zinc-900/50">
+                            <TableRow key={`${entry.index}-${globalIndex}`} className="hover:bg-muted/20">
+                                <TableCell className="p-3 text-muted-foreground/70 text-center font-mono tabular-nums border-r">
                                     {entry.index}
-                                </td>
+                                </TableCell>
                                 <EditableCell
                                     value={formatSrtTimestamp(entry.startMs)}
                                     onCommit={v => handleCellEdit(globalIndex, "startMs", v)}
-                                    className="p-3 text-zinc-400 border-r border-zinc-900/50"
+                                    className="text-muted-foreground border-r"
                                     isTimecode
                                     ariaLabel={`Edit start timecode of row ${entry.index}`}
                                 />
                                 <EditableCell
                                     value={formatSrtTimestamp(entry.endMs)}
                                     onCommit={v => handleCellEdit(globalIndex, "endMs", v)}
-                                    className="p-3 text-zinc-400 border-r border-zinc-900/50"
+                                    className="text-muted-foreground border-r"
                                     isTimecode
                                     ariaLabel={`Edit end timecode of row ${entry.index}`}
                                 />
                                 <EditableCell
                                     value={entry.text}
                                     onCommit={v => handleCellEdit(globalIndex, "text", v)}
-                                    className="p-3 text-zinc-400"
+                                    className="text-muted-foreground"
                                     multiline
                                     required
                                     ariaLabel={`Edit subtitle text of row ${entry.index}`}
                                 />
-                            </tr>
+                            </TableRow>
                         ))}
-                    </tbody>
-                </table>
+                    </TableBody>
+                </Table>
             </div>
             {totalPages > 1 && (
-                <div className="flex items-center justify-between px-2 py-1.5 text-xs text-zinc-400 bg-zinc-900/40 rounded border border-zinc-900">
-                    <span>
-                        Showing {Math.min((page - 1) * pageSize + 1, entries.length)}–
-                        {Math.min(page * pageSize, entries.length)} of {entries.length} rows
-                    </span>
-                    <div className="flex items-center gap-1">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={page === 1}
-                            onClick={() => setPage(p => Math.max(1, p - 1))}
-                            className="h-7 px-2 text-xs"
-                        >
-                            Previous
-                        </Button>
-                        <span className="px-2 font-mono text-zinc-300">
-                            {page} / {totalPages}
-                        </span>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={page >= totalPages}
-                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                            className="h-7 px-2 text-xs"
-                        >
-                            Next
-                        </Button>
-                    </div>
-                </div>
+                <PaginationBar
+                    page={page}
+                    totalPages={totalPages}
+                    start={(page - 1) * pageSize + 1}
+                    end={Math.min(page * pageSize, entries.length)}
+                    total={entries.length}
+                    onChange={setPage}
+                />
             )}
         </div>
     )
@@ -342,7 +320,6 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
     const pageSize = 100
     const totalPages = Math.ceil(data.length / pageSize) || 1
 
-    // Safety clamp: if the row count shrinks below the current page, snap back
     const [lastTotalPages, setLastTotalPages] = useState(totalPages)
     if (totalPages !== lastTotalPages) {
         setLastTotalPages(totalPages)
@@ -365,33 +342,23 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="overflow-x-auto rounded-lg border border-zinc-900 bg-zinc-950 max-h-[450px]">
-                <table
-                    className="w-full text-left border-collapse text-xs"
-                    aria-label={`Editable preview of ${fileName}`}
-                >
-                    <caption className="sr-only">
-                        Converted subtitle data with {data.length} rows — click any cell to edit
-                    </caption>
-                    <thead>
-                        <tr className="bg-zinc-900/50 border-b border-zinc-900 sticky top-0 z-10 backdrop-blur-md">
+            <div className="rounded-lg border bg-card max-h-[450px]">
+                <Table className="text-xs" aria-label={`Editable preview of ${fileName}`}>
+                    <TableHeader>
+                        <TableRow className="bg-muted/50 hover:bg-muted/50 sticky top-0 z-10 backdrop-blur-md">
                             {headers.map(h => (
-                                <th
+                                <TableHead
                                     key={h}
-                                    scope="col"
-                                    className="p-3 font-bold text-zinc-300 uppercase tracking-wider border-r border-zinc-900 last:border-0"
+                                    className="p-3 font-bold uppercase tracking-wider border-r last:border-0"
                                 >
                                     {h}
-                                </th>
+                                </TableHead>
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                         {visibleRows.map(({ row, globalIndex }) => (
-                            <tr
-                                key={globalIndex}
-                                className="border-b border-zinc-900/50 hover:bg-zinc-900/20 last:border-0 transition-colors"
-                            >
+                            <TableRow key={globalIndex} className="hover:bg-muted/20">
                                 {headers.map(h => {
                                     const isTimecodeCol = /timecode|time/i.test(h)
                                     return (
@@ -399,47 +366,73 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
                                             key={h}
                                             value={String(row[h] ?? "")}
                                             onCommit={v => handleCellEdit(globalIndex, h, v)}
-                                            className="p-3 text-zinc-400 border-r border-zinc-900/50 last:border-0 max-w-[300px]"
+                                            className="text-muted-foreground border-r last:border-0 max-w-[300px]"
                                             isTimecode={isTimecodeCol}
                                         />
                                     )
                                 })}
-                            </tr>
+                            </TableRow>
                         ))}
-                    </tbody>
-                </table>
+                    </TableBody>
+                </Table>
             </div>
             {totalPages > 1 && (
-                <div className="flex items-center justify-between px-2 py-1.5 text-xs text-zinc-400 bg-zinc-900/40 rounded border border-zinc-900">
-                    <span>
-                        Showing {Math.min((page - 1) * pageSize + 1, data.length)}–
-                        {Math.min(page * pageSize, data.length)} of {data.length} rows
-                    </span>
-                    <div className="flex items-center gap-1">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={page === 1}
-                            onClick={() => setPage(p => Math.max(1, p - 1))}
-                            className="h-7 px-2 text-xs"
-                        >
-                            Previous
-                        </Button>
-                        <span className="px-2 font-mono text-zinc-300">
-                            {page} / {totalPages}
-                        </span>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={page >= totalPages}
-                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                            className="h-7 px-2 text-xs"
-                        >
-                            Next
-                        </Button>
-                    </div>
-                </div>
+                <PaginationBar
+                    page={page}
+                    totalPages={totalPages}
+                    start={(page - 1) * pageSize + 1}
+                    end={Math.min(page * pageSize, data.length)}
+                    total={data.length}
+                    onChange={setPage}
+                />
             )}
+        </div>
+    )
+}
+
+function PaginationBar({
+    page,
+    totalPages,
+    start,
+    end,
+    total,
+    onChange
+}: {
+    page: number
+    totalPages: number
+    start: number
+    end: number
+    total: number
+    onChange: (page: number) => void
+}) {
+    return (
+        <div className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground bg-muted/30 rounded-md border">
+            <span>
+                Showing {start}–{end} of {total} rows
+            </span>
+            <div className="flex items-center gap-1">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={page === 1}
+                    onClick={() => onChange(Math.max(1, page - 1))}
+                    className="h-7 px-2 text-xs"
+                >
+                    Previous
+                </Button>
+                <span className="px-2 font-mono text-foreground">
+                    {page} / {totalPages}
+                </span>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={page >= totalPages}
+                    onClick={() => onChange(Math.min(totalPages, page + 1))}
+                    className="h-7 px-2 text-xs"
+                >
+                    Next
+                </Button>
+            </div>
         </div>
     )
 }
@@ -460,17 +453,13 @@ export default function OutputPreview({
     const [viewMode, setViewMode] = useState<"table" | "raw">("table")
     const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-    // Clear any pending copy-indicator timer on unmount
     useEffect(() => {
         return () => {
             if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
         }
     }, [])
 
-    // Filter converted files
-    const convertedFiles = useMemo(() => {
-        return files.filter(f => f.status === "converted")
-    }, [files])
+    const convertedFiles = useMemo(() => files.filter(f => f.status === "converted"), [files])
 
     const activeFile = useMemo(() => {
         return files.find(f => f.id === activePreviewId && f.status === "converted")
@@ -478,15 +467,13 @@ export default function OutputPreview({
 
     // Always derive the extension/MIME from the format that produced this
     // output — the active conversion mode may have changed since then.
-    const outputFormat: OutputFormat = activeFile?.outputFormat ?? "srt"
+    const outputFormat = activeFile?.outputFormat ?? "srt"
 
-    // Parse SRT output into entries for table view
     const srtEntries = useMemo((): SrtTableEntry[] => {
         if (!activeFile || outputFormat === "xlsx") return []
         const content = activeFile.outputContent || ""
         if (!content) return []
 
-        // Parse using parseSrtCues for SRT format
         if (outputFormat === "srt") {
             const cues = parseSrtCues(content)
             return cues.map(c => ({
@@ -496,7 +483,6 @@ export default function OutputPreview({
                 text: c.text.replace(/\n/g, "\\N")
             }))
         }
-
         return []
     }, [activeFile, outputFormat])
 
@@ -505,19 +491,12 @@ export default function OutputPreview({
 
         if (outputFormat === "xlsx") {
             const count = activeFile.xlsxData?.length || 0
-            // Buffer is materialized after conversion; after table edits it's
-            // rebuilt at download time, so show an estimate instead of 0.0.
             const size = activeFile.xlsxBuffer
                 ? (activeFile.xlsxBuffer.byteLength / 1024).toFixed(1)
                 : activeFile.xlsxData
                   ? (new TextEncoder().encode(JSON.stringify(activeFile.xlsxData)).length / 1024).toFixed(1)
                   : "0.0"
-            return {
-                lineCount: count,
-                sizeKb: size,
-                displayContent: "",
-                isTruncated: false
-            }
+            return { lineCount: count, sizeKb: size, displayContent: "", isTruncated: false }
         }
 
         const content = activeFile.outputContent || ""
@@ -531,12 +510,7 @@ export default function OutputPreview({
         const isTruncated = count > MAX_DISPLAY_LINES
         const displayContent = isTruncated ? lines.slice(0, MAX_DISPLAY_LINES).join("\n") : content
 
-        return {
-            lineCount: count,
-            sizeKb: size,
-            displayContent,
-            isTruncated
-        }
+        return { lineCount: count, sizeKb: size, displayContent, isTruncated }
     }, [activeFile, outputFormat])
 
     const xlsxHeaders = useMemo(() => {
@@ -544,7 +518,6 @@ export default function OutputPreview({
         return Object.keys(activeFile.xlsxData[0])
     }, [activeFile])
 
-    // Raw XLSX view: capped + memoized so large sheets don't build multi-MB strings per render
     const MAX_RAW_ROWS = 1000
     const rawXlsxContent = useMemo(() => {
         if (!activeFile?.xlsxData) return { text: "", truncated: false, total: 0 }
@@ -568,7 +541,6 @@ export default function OutputPreview({
             setCopied(false)
             setCopyFailed(true)
         }
-        // Reset the indicator after 2s; replace (not stack) any pending timer
         if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
         copyTimerRef.current = setTimeout(() => {
             setCopied(false)
@@ -581,7 +553,6 @@ export default function OutputPreview({
         let blob: Blob
         if (outputFormat === "xlsx" && activeFile.xlsxData) {
             try {
-                // Regenerate at download time so recent table edits are included
                 const { regenerateXlsxBuffer } = await import("@/lib/converters/xlsx-export")
                 const buffer = regenerateXlsxBuffer(activeFile.xlsxData, activeFile.name)
                 blob = new Blob([buffer as BlobPart], {
@@ -604,17 +575,14 @@ export default function OutputPreview({
         const url = URL.createObjectURL(blob)
         const a = document.createElement("a")
         a.href = url
-
         const baseName = activeFile.name.replace(/\.[^/.]+$/, "")
         a.download = `${baseName}.${outputFormat}`
-
         document.body.appendChild(a)
         a.click()
         document.body.removeChild(a)
         URL.revokeObjectURL(url)
     }
 
-    // Handle SRT table edits — rebuild outputContent
     const handleSrtEntriesUpdate = useCallback(
         (updated: SrtTableEntry[]) => {
             if (!activeFile || !onUpdateOutput) return
@@ -624,13 +592,11 @@ export default function OutputPreview({
                 endMs: e.endMs,
                 text: e.text.replace(/\\N/g, "\n")
             }))
-            const newContent = writeSrt(srtEntries)
-            onUpdateOutput(activeFile.id, newContent)
+            onUpdateOutput(activeFile.id, writeSrt(srtEntries))
         },
         [activeFile, onUpdateOutput]
     )
 
-    // Handle XLSX data edits
     const handleXlsxDataUpdate = useCallback(
         (updated: Record<string, string | number>[]) => {
             if (!activeFile || !onUpdateXlsxData) return
@@ -641,69 +607,58 @@ export default function OutputPreview({
 
     if (convertedFiles.length === 0 || !activeFile) return null
 
-    // Determine if table view is available
     const hasTableView = outputFormat === "srt" || outputFormat === "xlsx"
 
     return (
-        <Card
-            className="overflow-hidden flex flex-col mt-8 bg-zinc-950 border-zinc-800 animate-in fade-in duration-500 shadow-xl"
-            as="section"
-            aria-label="Output preview"
-        >
-            {/* aria-live announces copy action result */}
+        <Card className="overflow-hidden flex flex-col mt-8 shadow-xl" as="section" aria-label="Output preview">
             <div aria-live="polite" aria-atomic="true" className="sr-only">
                 {copied ? "Output copied to clipboard." : copyFailed ? "Failed to copy output." : ""}
             </div>
 
             {/* Header info */}
-            <div className="flex items-center justify-between p-4 border-b border-zinc-900 bg-zinc-900/20">
+            <div className="flex items-center justify-between p-4 border-b bg-muted/20">
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <FileCode size={16} className="text-blue-500" aria-hidden="true" />
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-100">Output Preview</h3>
+                        <FileCode size={16} className="text-primary" aria-hidden="true" />
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Output Preview</h3>
                     </div>
                     <div className="hidden sm:flex items-center gap-3" aria-hidden="true">
-                        <span className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest">
+                        <span className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-widest">
                             {outputFormat === "srt" && viewMode === "table"
                                 ? `${srtEntries.length} rows`
                                 : `${lineCount} ${outputFormat === "xlsx" ? "rows" : "lines"}`}
                         </span>
-                        <span className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest">
+                        <span className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-widest">
                             {sizeKb} KB
                         </span>
                     </div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                    {/* Table/Raw toggle */}
                     {hasTableView && (
-                        <div className="flex items-center rounded-md border border-zinc-800 overflow-hidden mr-1">
-                            <button
-                                onClick={() => setViewMode("table")}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                                    viewMode === "table"
-                                        ? "bg-zinc-800 text-zinc-200"
-                                        : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900/50"
-                                }`}
+                        <ToggleGroup
+                            variant="outline"
+                            spacing={0}
+                            value={[viewMode]}
+                            onValueChange={v => v[0] && setViewMode(v[0] as "table" | "raw")}
+                            className="mr-1"
+                        >
+                            <ToggleGroupItem
+                                value="table"
                                 aria-label="Table view"
-                                aria-pressed={viewMode === "table"}
+                                className="px-3 h-8 text-[10px] font-bold uppercase tracking-wider"
                             >
                                 <Table2 size={12} aria-hidden="true" />
                                 Table
-                            </button>
-                            <button
-                                onClick={() => setViewMode("raw")}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                                    viewMode === "raw"
-                                        ? "bg-zinc-800 text-zinc-200"
-                                        : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900/50"
-                                }`}
+                            </ToggleGroupItem>
+                            <ToggleGroupItem
+                                value="raw"
                                 aria-label="Raw text view"
-                                aria-pressed={viewMode === "raw"}
+                                className="px-3 h-8 text-[10px] font-bold uppercase tracking-wider"
                             >
                                 <Code size={12} aria-hidden="true" />
                                 Raw
-                            </button>
-                        </div>
+                            </ToggleGroupItem>
+                        </ToggleGroup>
                     )}
 
                     {convertedFiles.length > 1 && (
@@ -711,54 +666,50 @@ export default function OutputPreview({
                             {outputFormat === "xlsx" && onDownloadCombined && (
                                 <Button
                                     onClick={onDownloadCombined}
-                                    variant="secondary"
+                                    variant="outline"
                                     size="sm"
-                                    aria-label="Download all files as a combined Excel workbook"
-                                    className="h-9 px-4 text-xs font-bold rounded-md transition-all border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 text-zinc-300"
+                                    className="h-9 px-4 text-xs font-bold"
                                 >
                                     <Download size={14} aria-hidden="true" />
-                                    <span className="ml-2">Download Combined Excel</span>
+                                    Download Combined Excel
                                 </Button>
                             )}
                             <Button
                                 onClick={onDownloadAll}
-                                variant="secondary"
+                                variant="outline"
                                 size="sm"
                                 aria-label={`Download all ${convertedFiles.length} converted files`}
-                                className="h-9 px-4 text-xs font-bold rounded-md transition-all border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 text-zinc-300"
+                                className="h-9 px-4 text-xs font-bold"
                             >
                                 <Download size={14} aria-hidden="true" />
-                                <span className="ml-2">
-                                    {outputFormat === "xlsx" ? "Download All (Zip/Individual)" : "Download All"}
-                                </span>
+                                {outputFormat === "xlsx" ? "Download All (Zip/Individual)" : "Download All"}
                             </Button>
                         </>
                     )}
                     {outputFormat !== "xlsx" && (
                         <Button
                             onClick={handleCopy}
-                            variant="secondary"
+                            variant="outline"
                             size="sm"
                             aria-label={copied ? "Copied to clipboard" : "Copy output to clipboard"}
-                            className="h-9 px-4 text-xs font-bold rounded-md transition-all"
+                            className="h-9 px-4 text-xs font-bold"
                         >
                             {copied ? (
-                                <Check size={14} className="text-green-500" aria-hidden="true" />
+                                <Check size={14} className="text-success" aria-hidden="true" />
                             ) : (
                                 <Copy size={14} aria-hidden="true" />
                             )}
-                            <span className="ml-2">{copied ? "Copied" : "Copy"}</span>
+                            {copied ? "Copied" : "Copy"}
                         </Button>
                     )}
                     <Button
                         onClick={handleDownload}
-                        variant="default"
                         size="sm"
                         aria-label={`Download ${activeFile.name} as .${outputFormat}`}
-                        className="h-9 px-4 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-md"
+                        className="h-9 px-4 text-xs font-bold"
                     >
                         <Download size={14} aria-hidden="true" />
-                        <span className="ml-2">Download</span>
+                        Download
                     </Button>
                 </div>
             </div>
@@ -768,33 +719,36 @@ export default function OutputPreview({
                 <div
                     role="tablist"
                     aria-label="Converted files"
-                    className="flex gap-2 p-2 border-b border-zinc-900 bg-zinc-950/80 overflow-x-auto scrollbar-thin"
+                    className="flex gap-2 p-2 border-b bg-card overflow-x-auto scrollbar-thin"
                 >
                     {convertedFiles.map(f => (
-                        <button
+                        <Button
                             key={f.id}
                             role="tab"
+                            variant="ghost"
+                            size="sm"
                             aria-selected={f.id === activePreviewId}
                             onClick={() => onSelectPreview(f.id)}
-                            className={`px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors border ${
-                                f.id === activePreviewId
-                                    ? "bg-zinc-800/80 text-zinc-200 border-zinc-700"
-                                    : "text-zinc-500 hover:text-zinc-300 border-transparent hover:bg-zinc-900/45"
-                            }`}
+                            className={cn(
+                                "px-3 py-1.5 text-xs font-bold whitespace-nowrap",
+                                f.id === activePreviewId ? "bg-muted text-foreground" : "text-muted-foreground"
+                            )}
                         >
                             {f.name}
-                        </button>
+                        </Button>
                     ))}
                 </div>
             )}
 
             {/* Preview content */}
-            <div className="p-6 relative bg-black/40" role="tabpanel" aria-label={`Preview of ${activeFile.name}`}>
-                <div className="absolute top-0 right-0 p-4 pointer-events-none opacity-20" aria-hidden="true">
-                    <span className="font-mono text-[10px] font-bold text-zinc-400">{outputFormat.toUpperCase()}</span>
-                </div>
+            <div className="p-6 relative bg-background/40" role="tabpanel" aria-label={`Preview of ${activeFile.name}`}>
+                <Badge
+                    variant="outline"
+                    className="pointer-events-none absolute top-3 right-4 opacity-30 font-mono text-[10px] font-bold"
+                >
+                    {outputFormat.toUpperCase()}
+                </Badge>
 
-                {/* XLSX Table View */}
                 {outputFormat === "xlsx" && activeFile.xlsxData ? (
                     viewMode === "table" ? (
                         <XlsxTableView
@@ -806,50 +760,36 @@ export default function OutputPreview({
                         />
                     ) : (
                         <>
-                            <pre
-                                className="font-mono text-[13px] text-zinc-300 leading-relaxed overflow-x-auto max-h-[450px] scrollbar-thin whitespace-pre"
-                                aria-label="XLSX raw data"
-                            >
+                            <pre className="font-mono text-[13px] text-foreground leading-relaxed overflow-x-auto max-h-[450px] scrollbar-thin whitespace-pre">
                                 {rawXlsxContent.text}
                             </pre>
                             {rawXlsxContent.truncated && (
-                                <div
-                                    role="alert"
-                                    className="mt-4 p-3 bg-blue-900/20 border border-blue-900/30 rounded flex items-center gap-3"
-                                >
-                                    <AlertCircle size={16} className="text-blue-500 shrink-0" aria-hidden="true" />
-                                    <p className="text-[11px] text-blue-300 font-medium uppercase tracking-wider">
+                                <Alert className="mt-4">
+                                    <AlertCircle size={16} className="text-info" />
+                                    <AlertDescription>
                                         Preview truncated for performance ({rawXlsxContent.total - MAX_RAW_ROWS} rows
                                         hidden). Download to see full content.
-                                    </p>
-                                </div>
+                                    </AlertDescription>
+                                </Alert>
                             )}
                         </>
                     )
                 ) : outputFormat === "srt" && viewMode === "table" && srtEntries.length > 0 ? (
-                    /* SRT Editable Table View */
                     <SrtTableView key={activeFile.id} entries={srtEntries} onUpdate={handleSrtEntriesUpdate} />
                 ) : (
-                    /* Raw text fallback */
-                    <pre
-                        className="font-mono text-[13px] text-zinc-300 leading-relaxed overflow-x-auto max-h-[450px] scrollbar-thin whitespace-pre"
-                        aria-label={`${outputFormat.toUpperCase()} output text`}
-                    >
+                    <pre className="font-mono text-[13px] text-foreground leading-relaxed overflow-x-auto max-h-[450px] scrollbar-thin whitespace-pre">
                         {displayContent}
                     </pre>
                 )}
 
                 {isTruncated && viewMode === "raw" ? (
-                    <div
-                        role="alert"
-                        className="mt-4 p-3 bg-blue-900/20 border border-blue-900/30 rounded flex items-center gap-3"
-                    >
-                        <AlertCircle size={16} className="text-blue-500 shrink-0" aria-hidden="true" />
-                        <p className="text-[11px] text-blue-300 font-medium uppercase tracking-wider">
+                    <Alert className="mt-4">
+                        <AlertCircle size={16} className="text-info" />
+                        <AlertDescription>
                             Preview truncated for performance ({lineCount - 1000} lines hidden). Download to see full
                             content.
-                        </p>
-                    </div>
+                        </AlertDescription>
+                    </Alert>
                 ) : null}
             </div>
         </Card>

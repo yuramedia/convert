@@ -19,7 +19,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui/field"
 import { Button } from "@/components/ui/button"
-import { Check, Video } from "lucide-react"
+import { Video } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
 
 interface CustomCheckboxProps {
     label: string
@@ -29,21 +30,12 @@ interface CustomCheckboxProps {
 
 function CustomCheckbox({ label, checked, onChange }: CustomCheckboxProps) {
     return (
-        <label className="flex items-center gap-3 cursor-pointer select-none text-zinc-300 hover:text-zinc-100 transition-colors py-1">
-            <div className="relative flex items-center justify-center">
-                <input
-                    type="checkbox"
-                    className="peer sr-only"
-                    checked={checked}
-                    onChange={e => onChange(e.target.checked)}
-                    aria-label={label}
-                />
-                <div className="h-[18px] w-[18px] rounded border border-zinc-700 bg-zinc-900 transition-all peer-checked:bg-purple-600 peer-checked:border-purple-600 flex items-center justify-center peer-checked:[&_svg]:block">
-                    <Check className="h-3 w-3 text-white hidden" strokeWidth={3.5} aria-hidden="true" />
-                </div>
-            </div>
-            <span className="text-sm font-medium">{label}</span>
-        </label>
+        <Field orientation="horizontal" className="w-auto py-1">
+            <Checkbox id={`opt-${label}`} checked={checked} onCheckedChange={c => onChange(c === true)} />
+            <FieldLabel htmlFor={`opt-${label}`} className="text-sm font-medium cursor-pointer select-none">
+                {label}
+            </FieldLabel>
+        </Field>
     )
 }
 
@@ -166,9 +158,9 @@ export default function OptionsPanel({
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="p-4 rounded-xl border border-red-500/20 bg-red-500/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="p-4 rounded-xl border border-warning/30 bg-warning/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-red-500/10 text-red-400">
+                            <div className="p-2 rounded-lg bg-warning/10 text-warning">
                                 <Video size={20} />
                             </div>
                             <div>
@@ -185,7 +177,7 @@ export default function OptionsPanel({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="shrink-0 text-xs border-red-500/30 hover:bg-red-500/10 hover:text-red-400 cursor-pointer"
+                            className="shrink-0 text-xs border-warning/30 hover:bg-warning/10 hover:text-warning cursor-pointer"
                             onClick={() => setYttOptions(DEFAULT_YTT_OPTIONS)}
                         >
                             Reset YouTube Defaults
@@ -345,7 +337,7 @@ export default function OptionsPanel({
                             </Field>
                         )}
 
-                        <div className="mt-4 pt-6 border-t border-zinc-900/50">
+                        <div className="mt-4 pt-6 border-t border-border/50">
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-y-3.5 gap-x-4 px-2">
                                 <CustomCheckbox
                                     label="No."
@@ -499,7 +491,7 @@ export default function OptionsPanel({
                             </Field>
                         )}
 
-                        <div className="mt-4 pt-6 border-t border-zinc-900/50">
+                        <div className="mt-4 pt-6 border-t border-border/50">
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-y-3.5 gap-x-4 px-2">
                                 <CustomCheckbox
                                     label="No."
@@ -597,9 +589,9 @@ export default function OptionsPanel({
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-8">
-                    <div className="p-4 rounded-xl border border-red-500/20 bg-red-500/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="p-4 rounded-xl border border-warning/30 bg-warning/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-red-500/10 text-red-400">
+                            <div className="p-2 rounded-lg bg-warning/10 text-warning">
                                 <Video size={20} />
                             </div>
                             <div>
@@ -617,7 +609,7 @@ export default function OptionsPanel({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="shrink-0 text-xs border-red-500/30 hover:bg-red-500/10 hover:text-red-400 cursor-pointer"
+                            className="shrink-0 text-xs border-warning/30 hover:bg-warning/10 hover:text-warning cursor-pointer"
                             onClick={() =>
                                 setNormalOptions({
                                     ...normalOptions,
