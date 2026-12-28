@@ -34,6 +34,8 @@ interface EditableCellProps {
     className?: string
     isTimecode?: boolean
     multiline?: boolean
+    /** Wrap long values instead of truncating them to one line */
+    wrap?: boolean
     /** When false, committing an empty value reverts the edit instead of saving it */
     required?: boolean
     ariaLabel?: string
@@ -45,6 +47,7 @@ function EditableCell({
     className = "",
     isTimecode = false,
     multiline = false,
+    wrap = false,
     required = false,
     ariaLabel
 }: EditableCellProps) {
@@ -166,9 +169,17 @@ function EditableCell({
                 onKeyDown={handleCellKeyDown}
                 aria-label={ariaLabel ?? "Edit cell"}
                 title="Click to edit"
-                className="block h-auto w-full justify-start rounded-none px-3 py-3 font-normal"
+                className={cn(
+                    "block h-auto w-full justify-start rounded-none px-3 py-3 text-left font-normal",
+                    wrap ? "whitespace-normal" : "whitespace-nowrap"
+                )}
             >
-                <span className={cn("truncate", isTimecode && "font-mono tabular-nums")}>
+                <span
+                    className={cn(
+                        wrap ? "block whitespace-pre-wrap break-words" : "truncate",
+                        isTimecode && "font-mono tabular-nums"
+                    )}
+                >
                     {value || <span className="italic text-muted-foreground/60">empty</span>}
                 </span>
                 <Pencil
@@ -244,7 +255,7 @@ function SrtTableView({ entries, onUpdate }: SrtTableViewProps) {
     return (
         <div className="flex flex-col gap-2">
             <div className="rounded-lg border bg-card max-h-[450px] overflow-y-auto">
-                <Table className="text-xs" aria-label="Editable subtitle preview">
+                <Table className="table-fixed min-w-[600px] text-xs" aria-label="Editable subtitle preview">
                     <TableHeader>
                         <TableRow className="bg-muted/50 hover:bg-muted/50 sticky top-0 z-10 backdrop-blur-md">
                             <TableHead className="p-3 font-bold uppercase tracking-wider border-r w-[50px] text-center">
@@ -284,6 +295,7 @@ function SrtTableView({ entries, onUpdate }: SrtTableViewProps) {
                                     onCommit={v => handleCellEdit(globalIndex, "text", v)}
                                     className="text-muted-foreground"
                                     multiline
+                                    wrap
                                     required
                                     ariaLabel={`Edit subtitle text of row ${entry.index}`}
                                 />
@@ -315,6 +327,17 @@ interface XlsxTableViewProps {
     fileName: string
 }
 
+function xlsxColumnClass(header: string): string {
+    const h = header.toLowerCase()
+    if (h === "no.") return "w-[50px]"
+    if (h.includes("timecode")) return "w-[128px]"
+    if (h === "duration") return "w-[104px]"
+    if (h === "name") return "w-[96px]"
+    if (h === "style") return "w-[88px]"
+    if (h === "layer") return "w-[56px]"
+    return ""
+}
+
 function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps) {
     const [page, setPage] = useState(1)
     const pageSize = 100
@@ -343,13 +366,19 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
     return (
         <div className="flex flex-col gap-2">
             <div className="rounded-lg border bg-card max-h-[450px] overflow-y-auto">
-                <Table className="text-xs" aria-label={`Editable preview of ${fileName}`}>
+                <Table
+                    className={cn("table-fixed text-xs", headers.length > 6 ? "min-w-[900px]" : "min-w-[640px]")}
+                    aria-label={`Editable preview of ${fileName}`}
+                >
                     <TableHeader>
                         <TableRow className="bg-muted/50 hover:bg-muted/50 sticky top-0 z-10 backdrop-blur-md">
                             {headers.map(h => (
                                 <TableHead
                                     key={h}
-                                    className="p-3 font-bold uppercase tracking-wider border-r last:border-0"
+                                    className={cn(
+                                        "p-3 font-bold uppercase tracking-wider border-r last:border-0",
+                                        xlsxColumnClass(h)
+                                    )}
                                 >
                                     {h}
                                 </TableHead>
@@ -366,8 +395,9 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
                                             key={h}
                                             value={String(row[h] ?? "")}
                                             onCommit={v => handleCellEdit(globalIndex, h, v)}
-                                            className="text-muted-foreground border-r last:border-0 max-w-[300px]"
+                                            className="text-muted-foreground border-r last:border-0"
                                             isTimecode={isTimecodeCol}
+                                            wrap={/subtitle|text/i.test(h)}
                                         />
                                     )
                                 })}
