@@ -390,6 +390,7 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
                             <TableRow key={globalIndex} className="hover:bg-muted/20">
                                 {headers.map(h => {
                                     const isTimecodeCol = /timecode|time/i.test(h)
+                                    const isTextCol = /subtitle|text/i.test(h)
                                     return (
                                         <EditableCell
                                             key={h}
@@ -397,7 +398,8 @@ function XlsxTableView({ data, headers, onUpdate, fileName }: XlsxTableViewProps
                                             onCommit={v => handleCellEdit(globalIndex, h, v)}
                                             className="text-muted-foreground border-r last:border-0"
                                             isTimecode={isTimecodeCol}
-                                            wrap={/subtitle|text/i.test(h)}
+                                            multiline={isTextCol}
+                                            wrap={isTextCol}
                                         />
                                     )
                                 })}
