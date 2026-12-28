@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:timeBase="frames" ttp:frameRate="24" ttp:frameRateMultiplier="1000 1001" xml:lang="en">
+  <body>
+    <div>
+      <p begin="00:00:00:00" end="00:00:02:00">Frames</p>
+      <p begin="3.5s" dur="1500ms">Seconds and duration</p>
+      <p begin="5000ms" end="10000000t">Milliseconds and ticks</p>
+      <p begin="7.0s" dur="+1s">Offset duration</p>
+    </div>
+  </body>
+</tt>

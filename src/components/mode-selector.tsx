@@ -1,9 +1,9 @@
 "use client"
 
-import { FileOutput, Brackets, Scaling, Table, FileSpreadsheet, Subtitles } from "lucide-react"
+import { FileOutput, Brackets, Scaling, Table, FileSpreadsheet, Subtitles, FileCode2 } from "lucide-react"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
-export type ConversionMode = "normal" | "keepts" | "resample" | "csv" | "xlsx" | "ytt"
+export type ConversionMode = "normal" | "keepts" | "resample" | "csv" | "xlsx" | "ytt" | "ttml"
 
 interface ModeSelectorProps {
     mode: ConversionMode
@@ -46,6 +46,12 @@ const MODES: { id: ConversionMode; label: string; description: string; icon: Rea
         label: "YTT",
         description: "YouTube Subtitle XML",
         icon: <Subtitles size={18} />
+    },
+    {
+        id: "ttml",
+        label: "TTML/DFXP",
+        description: "Timed Text / Netflix",
+        icon: <FileCode2 size={18} />
     }
 ]
 
@@ -56,7 +62,7 @@ export default function ModeSelector({ mode, onModeChange }: ModeSelectorProps) 
             onValueChange={v => v[0] && onModeChange(v[0] as ConversionMode)}
             variant="outline"
             spacing={2}
-            className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 h-auto"
+            className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 h-auto"
         >
             {MODES.map(m => (
                 <ToggleGroupItem

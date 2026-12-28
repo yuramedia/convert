@@ -43,13 +43,17 @@ src/
     ├── qc-engine.ts   # Subtitle quality-check runner and fixes
     ├── qc-rules.ts    # QC rule catalog and defaults
     ├── ytt-writer.ts  # YouTube Timed Text serializer
+    ├── ttml-parser.ts # TTML/DFXP XML parser (@xmldom/xmldom)
+    ├── ttml-writer.ts # TTML1 / DFXP Basic / Netflix serializer
+    ├── fixtures/      # TTML/DFXP round-trip fixtures
     └── converters/    # One file per output format
         ├── normal-srt.ts
         ├── keep-ts.ts
         ├── resample-ts.ts
         ├── csv-export.ts
         ├── xlsx-export.ts
-        └── ytt-export.ts
+        ├── ytt-export.ts
+        └── ttml-export.ts
 ```
 
 ## Conventions

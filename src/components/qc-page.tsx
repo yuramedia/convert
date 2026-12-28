@@ -46,7 +46,7 @@ import {
 interface LoadedFile {
     name: string
     track: AssTrack
-    format: "ass" | "srt"
+    format: "ass" | "srt" | "ttml" | "dfxp" | "xml"
 }
 
 // ─── Severity config ─────────────────────────────────────────────────────────
@@ -107,16 +107,27 @@ export default function QcPage() {
             setIsLoading(true)
             try {
                 // Engine + parsers are loaded on demand
-                const [{ parseAss }, { parseSrt }, { runQualityCheck }] = await Promise.all([
-                    import("@/lib/ass-parser"),
-                    import("@/lib/srt-parser"),
-                    import("@/lib/qc-engine")
-                ])
+                const [{ parseAss }, { parseSrt }, { isTtmlContent, parseTtml }, { runQualityCheck }] =
+                    await Promise.all([
+                        import("@/lib/ass-parser"),
+                        import("@/lib/srt-parser"),
+                        import("@/lib/ttml-parser"),
+                        import("@/lib/qc-engine")
+                    ])
 
                 const text = await rawFile.text()
                 const isSrt = /\.srt$/i.test(rawFile.name)
-                const track = isSrt ? parseSrt(text) : parseAss(text)
-                const format = isSrt ? "srt" : "ass"
+                const isTtml = /\.(dfxp|ttml|xml)$/i.test(rawFile.name)
+                if (isTtml && !isTtmlContent(text)) {
+                    alert(`"${rawFile.name}" is not a valid TTML/DFXP document.`)
+                    return
+                }
+                const track = isTtml ? parseTtml(text) : isSrt ? parseSrt(text) : parseAss(text)
+                const format: LoadedFile["format"] = isTtml
+                    ? (rawFile.name.split(".").pop()?.toLowerCase() as "dfxp" | "ttml" | "xml")
+                    : isSrt
+                      ? "srt"
+                      : "ass"
                 const loaded: LoadedFile = { name: rawFile.name, track, format }
                 setFile(loaded)
 
@@ -139,7 +150,7 @@ export default function QcPage() {
             e.preventDefault()
             setIsDragOver(false)
             const droppedFile = e.dataTransfer.files[0]
-            if (droppedFile && /\.(ass|ssa|srt)$/i.test(droppedFile.name)) {
+            if (droppedFile && /\.(ass|ssa|srt|dfxp|ttml|xml)$/i.test(droppedFile.name)) {
                 loadFile(droppedFile)
             }
         },
@@ -217,6 +228,11 @@ export default function QcPage() {
                 }))
             output = writeSrt(entries)
             ext = "srt"
+        } else if (file.format === "ttml" || file.format === "dfxp" || file.format === "xml") {
+            const { convertToTtml } = await import("@/lib/converters/ttml-export")
+            const isDfxp = file.format === "dfxp"
+            output = convertToTtml(fixedTrack, { profile: "ttml1", extension: isDfxp ? "dfxp" : "ttml" })
+            ext = isDfxp ? "dfxp" : "ttml"
         } else {
             const { writeAss } = await import("@/lib/ass-writer")
             output = writeAss(fixedTrack)
@@ -278,7 +294,13 @@ export default function QcPage() {
                 />
             }
         >
-            <Input ref={inputRef} type="file" accept=".ass,.ssa,.srt" className="hidden" onChange={handleFileInput} />
+            <Input
+                ref={inputRef}
+                type="file"
+                accept=".ass,.ssa,.srt,.dfxp,.ttml,.xml"
+                className="hidden"
+                onChange={handleFileInput}
+            />
             {!file ? (
                 <button
                     type="button"
@@ -321,7 +343,7 @@ export default function QcPage() {
                             {isDragOver ? "Drop your subtitle file" : "Upload Subtitle Files"}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            Drag and drop .ass, .ssa, .srt here or click to browse
+                            Drag and drop .ass, .ssa, .srt, .dfxp, .ttml here or click to browse
                         </p>
                     </div>
                 </button>

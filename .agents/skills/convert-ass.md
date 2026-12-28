@@ -23,10 +23,11 @@
 3. **Resample TS**: Rescales all coordinate-based tags (`\pos`, `\clip`, `\fs`, `\bord`, margins) based on source vs target resolution (`PlayResX/Y`). Outputs `.ass` or `.srt`.
 4. **CSV / Excel**: Exports dialogue lines as tabular rows with timecodes, duration, actor, style, layer, and text. Uses `formatTimecode` (`HH:MM:SS.mmm` or SMPTE `HH:MM:SS:FF`).
 5. **YTT**: Converts styling, positioning, karaoke, and `\move` into YouTube Timed Text (SRV3) XML, modeled on [YTSubConverter](https://github.com/arcusmaximus/YTSubConverter).
+6. **TTML / DFXP**: Parses `.dfxp`/`.ttml`/TTML `.xml` inputs (`ttml-parser.ts`) and writes TTML 1.0, DFXP Basic or Netflix Timed Text (`ttml-writer.ts`, `converters/ttml-export.ts`), following SubtitleEdit `TimedText10`/`DfxpBasic`/`NetflixTimedText`. Supports clock/frames/seconds/ms/ticks/offset times, `<head>` styles & regions, `<span>` styling, `<br/>`, XML entities and `ttm:agent`.
 
 ## Quality Check
 
-`qc-engine.ts` applies SubtitleEdit-style rules to an `AssTrack` and returns detected issues plus a cloned, fixed track. Text edits are applied outside `{...}` blocks so override tags are preserved. Only the first fixable issue per line is applied by the engine; the QC page mirrors this when applying selective fixes.
+`qc-engine.ts` applies SubtitleEdit-style rules to an `AssTrack` and returns detected issues plus a cloned, fixed track. Text edits are applied outside `{...}` blocks so override tags are preserved. Fixes are applied iteratively per line (re-evaluating after each fix) so multiple issues can be resolved safely; the QC page mirrors this when applying selective fixes.
 
 ## Other Conventions
 

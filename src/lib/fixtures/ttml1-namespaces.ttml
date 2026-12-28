@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xml:lang="en">
+  <head>
+    <metadata><ttm:title>Round-trip fixture</ttm:title></metadata>
+    <styling>
+      <style xml:id="s0" tts:fontFamily="Arial" tts:fontSize="48px" tts:color="#FFFFFF"/>
+      <style xml:id="warn" tts:color="#FFFF00" tts:fontWeight="bold"/>
+    </styling>
+    <layout>
+      <region xml:id="topCenter" tts:origin="10% 10%" tts:extent="80% 40%" tts:displayAlign="before" tts:textAlign="center"/>
+      <region xml:id="bottomCenter" tts:origin="10% 50%" tts:extent="80% 40%" tts:displayAlign="after" tts:textAlign="center"/>
+    </layout>
+  </head>
+  <body style="s0">
+    <div>
+      <p xml:id="p1" begin="00:00:01.000" end="00:00:03.000" region="bottomCenter">Hello &amp; welcome<br/>to &lt;TTML&gt;</p>
+      <p xml:id="p2" begin="00:00:04.000" end="00:00:06.000" style="warn" region="topCenter">Warning: <span tts:fontStyle="italic">italic</span></p>
+    </div>
+  </body>
+</tt>

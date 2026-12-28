@@ -1,0 +1,88 @@
+import { describe, it, expect } from "bun:test"
+import { parseAss } from "./ass-parser"
+import { DEFAULT_TTLM_OPTIONS, type TtmlExportOptions } from "./export-options"
+import { assTextToTtmlInner, escapeTtmlXml, formatTtmlTime, writeTtml } from "./ttml-writer"
+
+const SAMPLE_ASS = `[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,{\\an8}{\\i1}Italic{\\i0} & <Hello>\\NLine 2
+Dialogue: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,{\\b1\\c&H0000FF&}Bold red{\\b0}
+`
+
+describe("TTML writer helpers", () => {
+    it("escapes XML special characters", () => {
+        expect(escapeTtmlXml(`A & B < C > "D" 'E'`)).toBe("A &amp; B &lt; C &gt; &quot;D&quot; &apos;E&apos;")
+    })
+
+    it("formats clock, frames and seconds time expressions", () => {
+        expect(formatTtmlTime(1500, "clock", 24)).toBe("00:00:01.500")
+        expect(formatTtmlTime(1500, "frames", 24)).toBe("00:00:01:12")
+        expect(formatTtmlTime(1500, "seconds", 24)).toBe("1.500s")
+    })
+
+    it("converts ASS inline tags to <span> and <br/>", () => {
+        const { content, alignment } = assTextToTtmlInner("{\\an9}{\\b1\\i1}Bold ital{\\b0} plain\\NNext")
+        expect(alignment).toBe(9)
+        expect(content).toContain('<span tts:fontWeight="bold" tts:fontStyle="italic">Bold ital</span>')
+        expect(content).toContain("<br/>")
+        expect(content).toContain(" plain")
+        expect(content).toContain("Next")
+    })
+})
+
+describe("writeTtml profiles", () => {
+    const track = parseAss(SAMPLE_ASS)
+    const opts = (profile: TtmlExportOptions["profile"]): TtmlExportOptions => ({
+        ...DEFAULT_TTLM_OPTIONS,
+        profile,
+        extension: profile === "netflix" ? "dfxp" : "ttml"
+    })
+
+    it("writes TTML 1.0 with namespaces, title, styles, regions and alignment", () => {
+        const xml = writeTtml(track, opts("ttml1"), "My Movie")
+        expect(xml).toContain('xmlns="http://www.w3.org/ns/ttml"')
+        expect(xml).toContain('xmlns:tts="http://www.w3.org/ns/ttml#styling"')
+        expect(xml).toContain('xml:lang="en"')
+        expect(xml).toContain("<ttm:title>My Movie</ttm:title>")
+        expect(xml).toContain('<region xml:id="bottomCenter"')
+        expect(xml).toContain('<p xml:id="p1" begin="00:00:01.000" end="00:00:03.500" region="topCenter">')
+        expect(xml).toContain('<span tts:fontStyle="italic">Italic</span> &amp; &lt;Hello&gt;<br/>Line 2')
+        expect(xml).toContain('tts:color="#FF0000"')
+    })
+
+    it("writes DFXP Basic profile matching SubtitleEdit", () => {
+        const xml = writeTtml(track, opts("dfxp-basic"))
+        expect(xml).toContain('<style xml:id="basic" tts:textAlign="center"/>')
+        expect(xml).toContain('<body style="basic">')
+        expect(xml).not.toContain('xml:id="p1"')
+        expect(xml).toContain('<p begin="00:00:01.000" end="00:00:03.500">')
+    })
+
+    it("writes Netflix Timed Text profile", () => {
+        const xml = writeTtml(track, opts("netflix"), "Episode 1")
+        expect(xml).toContain("<ttm:title>Netflix Subtitle for Episode 1</ttm:title>")
+        expect(xml).toContain('<style xml:id="s1"')
+        expect(xml).toContain('xml:id="topCenter"')
+        expect(xml).toContain('xml:id="bottomCenter"')
+        expect(xml).not.toContain('xml:id="topLeft"')
+        expect(xml).toContain('<body style="s1" xml:id="d1">')
+        expect(xml).toContain('region="topCenter"')
+        expect(xml).toContain("<br/>")
+        expect(xml).not.toContain("<br />")
+        expect(xml).toContain('begin="00:00:04.000" end="00:00:05.000" region="bottomCenter"')
+    })
+
+    it("supports frames and seconds time formats for TTML1", () => {
+        const frames = writeTtml(track, { ...opts("ttml1"), timeFormat: "frames", fps: 25 })
+        expect(frames).toContain('begin="00:00:01:00"')
+        const seconds = writeTtml(track, { ...opts("ttml1"), timeFormat: "seconds" })
+        expect(seconds).toContain('begin="1.000s"')
+    })
+})
