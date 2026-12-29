@@ -72,6 +72,32 @@ describe("TTML/DFXP round-trip with SubtitleEdit fixtures", () => {
         expect(track.events[2].Text).toBe("Offset duration")
     })
 
+    it("exports bottomCenter region for explicit inner bottom alignment over outer top", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="top" tts:displayAlign="before" tts:textAlign="center"/>
+            <style xml:id="bottom" tts:displayAlign="after" tts:textAlign="center"/>
+          </styling></head>
+          <body style="top"><div><p begin="00:00:01.000" end="00:00:02.000" style="bottom">Bottom</p></div></body>
+        </tt>`
+        const out = convertToTtml(parseTtml(xml), { profile: "ttml1" })
+        expect(out).toContain('region="bottomCenter"')
+        expect(out).not.toContain('region="topCenter"')
+    })
+
+    it("does not grow styles or style chains across repeated round-trips", async () => {
+        let xml = await fixture("ttml1-namespaces.ttml")
+        const counts: [number, number][] = []
+        for (let i = 0; i < 4; i++) {
+            const track = parseTtml(xml)
+            counts.push([track.styles.length, (track.events[1].ttmlStyleIds ?? []).length])
+            xml = convertToTtml(track, { profile: "ttml1" })
+        }
+        expect(counts[1]).toEqual(counts[2])
+        expect(counts[2]).toEqual(counts[3])
+        expect(counts[3][0]).toBeLessThanOrEqual(counts[0][0] + 1)
+    })
+
     it("does not leak internal TTML style metadata into ASS Effect", async () => {
         const track = parseTtml(await fixture("ttml1-namespaces.ttml"))
         const ass = writeAss(track)

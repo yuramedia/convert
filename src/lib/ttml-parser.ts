@@ -255,7 +255,9 @@ function regionToAlignment(id: string | undefined, style: TtmlStyle | undefined)
     const builtin = BUILTIN_REGION_ALIGNMENT[id.toLowerCase()]
     if (builtin !== undefined) return builtin
 
-    if (style) {
+    // Only explicit layout properties produce an alignment so an inner style
+    // with explicit alignment is not masked by an outer default.
+    if (style && (style.displayAlign !== undefined || style.textAlign !== undefined || style.origin !== undefined)) {
         const vertical = style.displayAlign === "before" ? "top" : style.displayAlign === "center" ? "middle" : "bottom"
         const horizontal =
             style.textAlign === "start" || style.textAlign === "left"
@@ -436,8 +438,8 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
         }
     }
 
-    // Build AssStyles from <styling> definitions
-    const assStyles: AssStyle[] = [makeDefaultStyle()]
+    // Build AssStyles only from <styling> definitions; synthesize Default if none exist
+    const assStyles: AssStyle[] = []
     for (const [id, style] of styles) {
         const color = ttmlColorToAss(style.color)
         const raw: Record<string, string> = {}
@@ -464,6 +466,7 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             _raw: raw
         })
     }
+    if (assStyles.length === 0) assStyles.push(makeDefaultStyle())
 
     // Parse cues from all <p> elements (usually in <body><div>)
     const events: AssEvent[] = []
@@ -507,11 +510,18 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             .sort((a, b) => a[1] - b[1])
             .map(([id]) => id)
         const styleId = validStyleIds[validStyleIds.length - 1]
+        const bodyStyleIds = body
+            ? (getAttr(body, "style") ?? "")
+                  .trim()
+                  .split(/\s+/)
+                  .filter(id => styles.has(id))
+            : []
         const regionId = getAttr(p, "region")
-        const styleAlignment = [...validStyleIds]
-            .reverse()
-            .map(id => regionToAlignment(id, styles.get(id)))
-            .find(a => a !== null && a !== 2)
+        const styleAlignment =
+            [...validStyleIds]
+                .reverse()
+                .map(id => regionToAlignment(id, styles.get(id)))
+                .find(a => a !== null) ?? null
         const alignment =
             (regionId ? regionToAlignment(regionId, regions.get(regionId)) : null) ?? styleAlignment ?? null
 
@@ -541,7 +551,7 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             MarginV: 0,
             Effect: "",
             Text: text,
-            ttmlStyleIds: validStyleIds.length > 0 ? validStyleIds : undefined
+            ttmlStyleIds: validStyleIds.filter(id => !bodyStyleIds.includes(id))
         })
     }
 

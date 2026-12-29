@@ -137,9 +137,9 @@ Dialogue: 0,0:00:01.00,0:00:02.00,base,,0,0,0,,Chain
           <body><div><p begin="00:00:01.000" end="00:00:02.000" style="base extra">Chain</p></div></body>
         </tt>`
         const out = writeTtml(parseTtml(xml), opts("ttml1"))
-        expect(out).toContain('<style xml:id="s1" tts:fontFamily="Georgia" tts:fontSize="36px"/>')
-        expect(out).toContain('<style xml:id="s2" tts:fontSize="30px"/>')
-        expect(out).not.toContain('<style xml:id="s2" tts:fontFamily="Arial"')
+        expect(out).toContain('<style xml:id="s0" tts:fontFamily="Georgia" tts:fontSize="36px"/>')
+        expect(out).toContain('<style xml:id="s1" tts:fontSize="30px"/>')
+        expect(out).not.toContain('tts:fontFamily="Arial"')
     })
 
     it("declares ttp:frameRate for DFXP Basic with frames timecodes", () => {

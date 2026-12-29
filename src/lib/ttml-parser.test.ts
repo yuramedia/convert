@@ -175,6 +175,19 @@ describe("parseTtmlDetailed", () => {
         expect(parseTtml(xml).events[0].Text).toContain("{\\c&H00FFFFFF&} plain")
     })
 
+    it("honours explicit inner bottom alignment over outer top alignment", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="top" tts:displayAlign="before" tts:textAlign="center"/>
+            <style xml:id="bottom" tts:displayAlign="after" tts:textAlign="center"/>
+          </styling></head>
+          <body style="top"><div><p begin="00:00:01.000" end="00:00:02.000" style="bottom">Bottom</p></div></body>
+        </tt>`
+        // Alignment 2 is the ASS default, so no {\anN} tag is injected and the
+        // outer top alignment must not leak through.
+        expect(parseTtml(xml).events[0].Text).toBe("Bottom")
+    })
+
     it("preserves style chains and falls back to body style when p style is unknown", () => {
         const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
           <head><styling>
@@ -191,9 +204,9 @@ describe("parseTtmlDetailed", () => {
         // Cascade order: body -> div -> p (innermost wins on re-read)
         expect(track.events[0].Style).toBe("extra")
         expect(track.events[0].Effect).toBe("")
-        expect(track.events[0].ttmlStyleIds).toEqual(["bodyStyle", "base", "extra"])
+        expect(track.events[0].ttmlStyleIds).toEqual(["base", "extra"])
         expect(track.events[1].Style).toBe("bodyStyle")
-        expect(track.events[1].ttmlStyleIds).toEqual(["bodyStyle"])
+        expect(track.events[1].ttmlStyleIds).toEqual([])
     })
 
     it("inherits xml:space=preserve from root/body/div", () => {
