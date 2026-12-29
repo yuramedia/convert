@@ -14,10 +14,16 @@ function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
     return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />
 }
 
-function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Trigger.Props) {
+function ComboboxTrigger({
+    className,
+    children,
+    "aria-label": ariaLabel = "Toggle suggestions",
+    ...props
+}: ComboboxPrimitive.Trigger.Props) {
     return (
         <ComboboxPrimitive.Trigger
             data-slot="combobox-trigger"
+            aria-label={ariaLabel}
             className={cn("[&_svg:not([class*='size-'])]:size-4", className)}
             {...props}
         >
@@ -27,11 +33,16 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
     )
 }
 
-function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
+function ComboboxClear({
+    className,
+    "aria-label": ariaLabel = "Clear value",
+    ...props
+}: ComboboxPrimitive.Clear.Props) {
     return (
         <ComboboxPrimitive.Clear
             data-slot="combobox-clear"
             render={<InputGroupButton variant="ghost" size="icon-xs" />}
+            aria-label={ariaLabel}
             className={cn(className)}
             {...props}
         >

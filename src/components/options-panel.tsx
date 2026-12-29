@@ -319,6 +319,8 @@ export default function OptionsPanel({
                             </div>
                             <Combobox
                                 items={TTML_LANGUAGES.map(lang => lang.code)}
+                                value={ttmlOptions.language}
+                                onValueChange={language => setTtmlOptions({ ...ttmlOptions, language: language ?? "" })}
                                 inputValue={ttmlOptions.language}
                                 onInputValueChange={language => setTtmlOptions({ ...ttmlOptions, language })}
                                 filter={(code: string, query: string) => {
