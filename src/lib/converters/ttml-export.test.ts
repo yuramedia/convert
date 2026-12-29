@@ -85,6 +85,36 @@ describe("TTML/DFXP round-trip with SubtitleEdit fixtures", () => {
         expect(out).not.toContain('region="topCenter"')
     })
 
+    it("preserves body style and default style across repeated round-trips", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="base" tts:fontFamily="Georgia"/>
+            <style xml:id="extra" tts:fontSize="30px"/>
+            <style xml:id="bodyStyle" tts:color="#00FF00" tts:fontWeight="bold"/>
+          </styling></head>
+          <body style="bodyStyle"><div>
+            <p begin="00:00:01.000" end="00:00:02.000" style="base extra">Chain</p>
+            <p begin="00:00:03.000" end="00:00:04.000">Fallback</p>
+          </div></body>
+        </tt>`
+        let current = xml
+        const snapshots: string[] = []
+        for (let i = 0; i < 4; i++) {
+            const track = parseTtml(current)
+            snapshots.push(
+                JSON.stringify([
+                    track.styles.map(s => [s.Name, s._raw, !!s.ttmlSynthetic]),
+                    track.ttmlBodyStyleIds,
+                    track.events.map(e => [e.Style, e.ttmlStyleIds])
+                ])
+            )
+            current = convertToTtml(track, { profile: "ttml1" })
+        }
+        expect(snapshots[1]).toBe(snapshots[2])
+        expect(snapshots[2]).toBe(snapshots[3])
+        expect(current).toContain('<body style="s2">')
+    })
+
     it("does not grow styles or style chains across repeated round-trips", async () => {
         let xml = await fixture("ttml1-namespaces.ttml")
         const counts: [number, number][] = []

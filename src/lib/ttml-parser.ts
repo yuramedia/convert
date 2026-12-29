@@ -438,7 +438,8 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
         }
     }
 
-    // Build AssStyles only from <styling> definitions; synthesize Default if none exist
+    // Build AssStyles from <styling> definitions plus a synthetic Default if absent,
+    // so ASS output never references a missing style. The writer skips synthetic styles.
     const assStyles: AssStyle[] = []
     for (const [id, style] of styles) {
         const color = ttmlColorToAss(style.color)
@@ -466,13 +467,16 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             _raw: raw
         })
     }
-    if (assStyles.length === 0) assStyles.push(makeDefaultStyle())
+    if (!styles.has("Default")) assStyles.unshift({ ...makeDefaultStyle(), ttmlSynthetic: true })
 
     // Parse cues from all <p> elements (usually in <body><div>)
     const events: AssEvent[] = []
     const body = descendants(root, "body")[0]
     const paragraphs = body ? descendants(body, "p") : []
     const bodyStyle = body ? mergeStyle(rootStyle, styleFor(body, styles)) : rootStyle
+    const bodyStyleIds = body
+        ? [...new Set((getAttr(body, "style") ?? "").trim().split(/\s+/))].filter(id => styles.has(id))
+        : []
 
     for (const p of paragraphs) {
         const parentDiv = (() => {
@@ -510,12 +514,6 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             .sort((a, b) => a[1] - b[1])
             .map(([id]) => id)
         const styleId = validStyleIds[validStyleIds.length - 1]
-        const bodyStyleIds = body
-            ? (getAttr(body, "style") ?? "")
-                  .trim()
-                  .split(/\s+/)
-                  .filter(id => styles.has(id))
-            : []
         const regionId = getAttr(p, "region")
         const styleAlignment =
             [...validStyleIds]
@@ -573,6 +571,7 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
         },
         styles: assStyles,
         events,
+        ttmlBodyStyleIds: bodyStyleIds,
         styleFormat: [
             "Name",
             "Fontname",

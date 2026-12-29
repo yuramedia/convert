@@ -142,6 +142,42 @@ Dialogue: 0,0:00:01.00,0:00:02.00,base,,0,0,0,,Chain
         expect(out).not.toContain('tts:fontFamily="Arial"')
     })
 
+    it("maps <body style> to the real body style and never emits a synthetic Default", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="base" tts:fontFamily="Georgia"/>
+            <style xml:id="extra" tts:fontSize="30px"/>
+            <style xml:id="bodyStyle" tts:color="#00FF00" tts:fontWeight="bold"/>
+          </styling></head>
+          <body style="bodyStyle"><div>
+            <p begin="00:00:01.000" end="00:00:02.000" style="base extra">Chain</p>
+            <p begin="00:00:03.000" end="00:00:04.000" style="missing">Fallback</p>
+          </div></body>
+        </tt>`
+        const out = writeTtml(parseTtml(xml), opts("ttml1"))
+        // s0=base, s1=extra, s2=bodyStyle (synthetic Default is not emitted)
+        expect(out).toContain('<body style="s2">')
+        expect(out).toContain('<style xml:id="s0" tts:fontFamily="Georgia"/>')
+        expect(out).toContain('<style xml:id="s2" tts:color="#00FF00" tts:fontWeight="bold"/>')
+        expect(out).not.toContain('<style xml:id="s3"')
+        expect(out).toContain('style="s0 s1"')
+        expect(out).toContain('style="s2" region="bottomCenter"')
+    })
+
+    it("does not emit a body style for TTML with no <body style> and an unstyled cue", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling><style xml:id="warn" tts:color="#FFFF00"/></styling></head>
+          <body><div><p begin="00:00:01.000" end="00:00:02.000">Plain</p></div></body>
+        </tt>`
+        const track = parseTtml(xml)
+        expect(track.events[0].Style).toBe("Default")
+        expect(track.styles.some(s => s.Name === "Default")).toBe(true)
+        const out = writeTtml(track, opts("ttml1"))
+        expect(out).toContain("  <body>")
+        expect(out).toContain('begin="00:00:01.000" end="00:00:02.000" region="bottomCenter">Plain</p>')
+        expect(out).not.toContain(' style="s0"')
+    })
+
     it("declares ttp:frameRate for DFXP Basic with frames timecodes", () => {
         const frames = writeTtml(track, { ...opts("dfxp-basic"), timeFormat: "frames", fps: 25 })
         expect(frames).toContain('xmlns:ttp="http://www.w3.org/ns/ttml#parameter"')

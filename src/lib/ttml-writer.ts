@@ -6,7 +6,7 @@
  * xml:lang, and Netflix-specific <ttm:title> / region / <br/> conventions.
  */
 
-import { type AssTrack } from "./ass-parser"
+import { type AssStyle, type AssTrack } from "./ass-parser"
 import { tokenizeText, type AssTag } from "./ass-tags"
 import { type TtmlExportOptions, type TtmlTimeFormat } from "./export-options"
 
@@ -192,6 +192,10 @@ export function assTextToTtmlInner(text: string): { content: string; alignment: 
     return { content, alignment }
 }
 
+function emittedTtmlStyles(track: AssTrack): AssStyle[] {
+    return track.styles.filter(style => !style.ttmlSynthetic).slice(0, 24)
+}
+
 function buildHead(track: AssTrack, options: TtmlExportOptions, title: string): string {
     const safeTitle = escapeTtmlXml(title || "Subtitles")
 
@@ -223,7 +227,7 @@ function buildHead(track: AssTrack, options: TtmlExportOptions, title: string): 
 
     // TTML 1.0 full profile
     const styleLines = options.includeStyling
-        ? track.styles.slice(0, 24).map((style, i) => {
+        ? emittedTtmlStyles(track).map((style, i) => {
               // Preserve only explicitly defined TTML properties so an incomplete
               // style in a chain does not overwrite earlier styles with defaults.
               const raw = style._raw
@@ -271,14 +275,22 @@ export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: st
               (timeFormat === "frames" ? frameRateAttributes(fps) : "")
             : ""
     const head = buildHead(track, options, title)
-    const styleXmlIds = new Map(track.styles.slice(0, 24).map((style, i) => [style.Name, `s${i}`]))
+    const emittedStyles = emittedTtmlStyles(track)
+    const styleXmlIds = new Map(emittedStyles.map((style, i) => [style.Name, `s${i}`]))
+    const bodyStyleIds =
+        track.ttmlBodyStyleIds !== undefined
+            ? track.ttmlBodyStyleIds.map(id => styleXmlIds.get(id)).filter((id): id is string => !!id)
+            : null
+    const defaultBodyStyleId = styleXmlIds.get("Default") ?? (emittedStyles.length > 0 ? "s0" : undefined)
+    const ttml1BodyStyle =
+        bodyStyleIds !== null ? (bodyStyleIds.length > 0 ? bodyStyleIds.join(" ") : undefined) : defaultBodyStyleId
     const bodyStyle =
         options.profile === "netflix"
             ? ' style="s1" xml:id="d1"'
             : options.profile === "dfxp-basic"
               ? ' style="basic"'
-              : options.includeStyling
-                ? ' style="s0"'
+              : options.includeStyling && ttml1BodyStyle
+                ? ` style="${ttml1BodyStyle}"`
                 : ""
 
     const lines: string[] = [
@@ -312,7 +324,12 @@ export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: st
             region = ` region="${BUILTIN_REGIONS[effectiveAlignment - 1]}"`
         }
 
-        const styleChain = event.ttmlStyleIds ? event.ttmlStyleIds : event.Style !== "Default" ? [event.Style] : []
+        const styleChain =
+            event.ttmlStyleIds && event.ttmlStyleIds.length > 0
+                ? event.ttmlStyleIds
+                : event.Style !== "Default"
+                  ? [event.Style]
+                  : []
         const styleXmlIdsForEvent =
             options.profile === "ttml1" && options.includeStyling
                 ? styleChain.map(id => styleXmlIds.get(id)).filter((id): id is string => !!id)

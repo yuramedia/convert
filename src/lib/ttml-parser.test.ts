@@ -209,6 +209,25 @@ describe("parseTtmlDetailed", () => {
         expect(track.events[1].ttmlStyleIds).toEqual([])
     })
 
+    it("keeps a Default style and records the real body style chain", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="base" tts:fontFamily="Georgia"/>
+            <style xml:id="extra" tts:fontSize="30px"/>
+            <style xml:id="bodyStyle" tts:color="#00FF00" tts:fontWeight="bold"/>
+          </styling></head>
+          <body style="bodyStyle"><div>
+            <p begin="00:00:01.000" end="00:00:02.000" style="missing">Fallback</p>
+            <p begin="00:00:03.000" end="00:00:04.000">Plain</p>
+          </div></body>
+        </tt>`
+        const track = parseTtml(xml)
+        expect(track.styles.some(s => s.Name === "Default")).toBe(true)
+        expect(track.ttmlBodyStyleIds).toEqual(["bodyStyle"])
+        expect(track.events[0].Style).toBe("bodyStyle")
+        expect(track.events[1].Style).toBe("bodyStyle")
+    })
+
     it("inherits xml:space=preserve from root/body/div", () => {
         const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xml:space="preserve">
           <body><div><p begin="00:00:01.000" end="00:00:02.000">  a   b  </p></div></body>
