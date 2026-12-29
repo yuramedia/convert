@@ -16,8 +16,10 @@ import { convertKeepTs, DEFAULT_KEEPTS_OPTIONS, type KeepTsOptions } from "@/lib
 import { convertResampleTs, type ResampleOptions } from "@/lib/converters/resample-ts"
 import { convertToCsv, DEFAULT_CSV_OPTIONS, type CsvExportOptions } from "@/lib/converters/csv-export"
 import {
+    DEFAULT_TTLM_OPTIONS,
     DEFAULT_XLSX_OPTIONS,
     DEFAULT_YTT_OPTIONS,
+    type TtmlExportOptions,
     type XlsxExportOptions,
     type YttExportOptions
 } from "@/lib/export-options"
@@ -49,6 +51,7 @@ export default function Home() {
     const [csvOptions, setCsvOptions] = useState<CsvExportOptions>(DEFAULT_CSV_OPTIONS)
     const [xlsxOptions, setXlsxOptions] = useState<XlsxExportOptions>(DEFAULT_XLSX_OPTIONS)
     const [yttOptions, setYttOptions] = useState<YttExportOptions>(DEFAULT_YTT_OPTIONS)
+    const [ttmlOptions, setTtmlOptions] = useState<TtmlExportOptions>(DEFAULT_TTLM_OPTIONS)
 
     // Timers for staggered bulk downloads — cancelled on unmount / re-run
     const downloadTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -187,6 +190,7 @@ export default function Home() {
             // Load only the module required by the selected mode (bundle stays lean)
             const xlsxMod = mode === "xlsx" ? await import("@/lib/converters/xlsx-export") : null
             const yttMod = mode === "ytt" ? await import("@/lib/converters/ytt-export") : null
+            const ttmlMod = mode === "ttml" ? await import("@/lib/converters/ttml-export") : null
 
             const updatedFiles = await Promise.all(
                 convertibles.map(async file => {
@@ -221,6 +225,12 @@ export default function Home() {
                             outputContent = convertToCsv(file.track, csvOptions)
                         } else if (mode === "ytt" && yttMod) {
                             outputContent = yttMod.convertToYtt(file.track, yttOptions)
+                        } else if (mode === "ttml" && ttmlMod) {
+                            outputContent = ttmlMod.convertToTtml(
+                                file.track,
+                                ttmlOptions,
+                                file.name.replace(/\.[^/.]+$/, "")
+                            )
                         } else if (mode === "xlsx" && xlsxMod) {
                             xlsxData = xlsxMod.convertToXlsxData(file.track, xlsxOptions)
                             xlsxBuffer = xlsxMod.convertToXlsxBuffer(file.track, xlsxOptions, file.name)
@@ -359,6 +369,7 @@ export default function Home() {
         if (mode === "csv") return "csv"
         if (mode === "xlsx") return "xlsx"
         if (mode === "ytt") return "ytt"
+        if (mode === "ttml") return ttmlOptions.profile === "netflix" ? "dfxp" : ttmlOptions.extension
         return "srt"
     }
 
@@ -447,6 +458,8 @@ export default function Home() {
                             setXlsxOptions={setXlsxOptions}
                             yttOptions={yttOptions}
                             setYttOptions={setYttOptions}
+                            ttmlOptions={ttmlOptions}
+                            setTtmlOptions={setTtmlOptions}
                         />
 
                         {convertibleCount > 0 && (

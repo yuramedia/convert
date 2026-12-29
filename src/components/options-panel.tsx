@@ -6,10 +6,13 @@ import { type NormalSrtOptions, YOUTUBE_SRT_PRESET } from "@/lib/converters/norm
 import { type KeepTsOptions } from "@/lib/converters/keep-ts"
 import { type ResampleOptions } from "@/lib/converters/resample-ts"
 import {
+    DEFAULT_TTLM_OPTIONS,
     DEFAULT_YTT_OPTIONS,
     RESOLUTION_PRESETS,
     FPS_PRESETS,
+    TTML_PROFILES,
     type CsvExportOptions,
+    type TtmlExportOptions,
     type XlsxExportOptions,
     type YttExportOptions
 } from "@/lib/export-options"
@@ -19,7 +22,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui/field"
 import { Button } from "@/components/ui/button"
-import { Video } from "lucide-react"
+import { FileCode2, Video } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 
 interface CustomCheckboxProps {
@@ -121,6 +124,8 @@ interface OptionsPanelProps {
     setXlsxOptions: (opts: XlsxExportOptions) => void
     yttOptions: YttExportOptions
     setYttOptions: (opts: YttExportOptions) => void
+    ttmlOptions: TtmlExportOptions
+    setTtmlOptions: (opts: TtmlExportOptions) => void
 }
 
 export default function OptionsPanel({
@@ -136,7 +141,9 @@ export default function OptionsPanel({
     xlsxOptions,
     setXlsxOptions,
     yttOptions,
-    setYttOptions
+    setYttOptions,
+    ttmlOptions,
+    setTtmlOptions
 }: OptionsPanelProps) {
     const [fpsMode, setFpsMode] = useState<"preset" | "custom">(() => {
         const isPreset = FPS_PRESETS.some(p => Math.abs(p.value - (normalOptions.fps ?? 23.976023976)) < 0.0001)
@@ -147,6 +154,183 @@ export default function OptionsPanel({
         setPrevFps(normalOptions.fps)
         const isPreset = FPS_PRESETS.some(p => Math.abs(p.value - (normalOptions.fps ?? 23.976023976)) < 0.0001)
         setFpsMode(isPreset ? "preset" : "custom")
+    }
+
+    if (mode === "ttml") {
+        const isNetflix = ttmlOptions.profile === "netflix"
+        return (
+            <Card className="animate-in fade-in duration-500">
+                <CardHeader>
+                    <CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                        TTML / DFXP Settings
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="p-4 rounded-xl border border-warning/30 bg-warning/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 rounded-lg bg-warning/10 text-warning">
+                                <FileCode2 size={20} />
+                            </div>
+                            <div>
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                                    {isNetflix ? "Netflix Timed Text Preset" : "SubtitleEdit TTML / DFXP Compatibility"}
+                                </h4>
+                                <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
+                                    {isNetflix
+                                        ? "Emits .dfxp with Netflix metadata, s1 style, topCenter/bottomCenter regions and <br/>."
+                                        : "TTML1 styles/regions, DFXP Basic or Netflix profile with clock/frames/seconds timings."}
+                                </p>
+                            </div>
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="shrink-0 text-xs border-warning/30 hover:bg-warning/10 hover:text-warning cursor-pointer"
+                            onClick={() => setTtmlOptions(DEFAULT_TTLM_OPTIONS)}
+                        >
+                            Reset Defaults
+                        </Button>
+                    </div>
+
+                    <FieldGroup>
+                        <Field orientation="horizontal">
+                            <div className="flex-1">
+                                <FieldLabel>TTML Profile</FieldLabel>
+                                <FieldDescription>
+                                    Netflix forces .dfxp, clock timecodes and the Netflix style guide.
+                                </FieldDescription>
+                            </div>
+                            <Select
+                                value={ttmlOptions.profile}
+                                onValueChange={v =>
+                                    v && setTtmlOptions({ ...ttmlOptions, profile: v as TtmlExportOptions["profile"] })
+                                }
+                            >
+                                <SelectTrigger className="w-[200px]">
+                                    <SelectValue>
+                                        {TTML_PROFILES.find(p => p.value === ttmlOptions.profile)?.label}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {TTML_PROFILES.map(p => (
+                                            <SelectItem key={p.value} value={p.value}>
+                                                {p.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+
+                        <Field orientation="horizontal" className="pt-4 border-t">
+                            <div className="flex-1">
+                                <FieldLabel>File Extension</FieldLabel>
+                                <FieldDescription>
+                                    {isNetflix ? "Fixed to .dfxp for Netflix." : "Output file extension."}
+                                </FieldDescription>
+                            </div>
+                            <Select
+                                value={isNetflix ? "dfxp" : ttmlOptions.extension}
+                                disabled={isNetflix}
+                                onValueChange={v =>
+                                    v && setTtmlOptions({ ...ttmlOptions, extension: v as "ttml" | "dfxp" })
+                                }
+                            >
+                                <SelectTrigger className="w-[140px]">
+                                    <SelectValue>.{isNetflix ? "dfxp" : ttmlOptions.extension}</SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <SelectItem value="ttml">.ttml</SelectItem>
+                                        <SelectItem value="dfxp">.dfxp</SelectItem>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+
+                        <Field orientation="horizontal" className="pt-4 border-t">
+                            <div className="flex-1">
+                                <FieldLabel>Time Expression Format</FieldLabel>
+                                <FieldDescription>
+                                    {isNetflix ? "Fixed to clock for Netflix." : "begin/end timecode syntax."}
+                                </FieldDescription>
+                            </div>
+                            <Select
+                                value={isNetflix ? "clock" : ttmlOptions.timeFormat}
+                                disabled={isNetflix}
+                                onValueChange={v =>
+                                    v &&
+                                    setTtmlOptions({ ...ttmlOptions, timeFormat: v as TtmlExportOptions["timeFormat"] })
+                                }
+                            >
+                                <SelectTrigger className="w-[180px]">
+                                    <SelectValue>
+                                        {isNetflix
+                                            ? "Clock (HH:MM:SS.mmm)"
+                                            : ttmlOptions.timeFormat === "frames"
+                                              ? "Frames (HH:MM:SS:FF)"
+                                              : ttmlOptions.timeFormat === "seconds"
+                                                ? "Seconds (12.345s)"
+                                                : "Clock (HH:MM:SS.mmm)"}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <SelectItem value="clock">Clock (HH:MM:SS.mmm)</SelectItem>
+                                        <SelectItem value="frames">Frames (HH:MM:SS:FF)</SelectItem>
+                                        <SelectItem value="seconds">Seconds (12.345s)</SelectItem>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+
+                        {!isNetflix && ttmlOptions.timeFormat === "frames" && (
+                            <Field orientation="horizontal" className="pt-4 border-t">
+                                <div className="flex-1">
+                                    <FieldLabel>System FPS</FieldLabel>
+                                    <FieldDescription>
+                                        Declares ttp:frameRate for HH:MM:SS:FF timecodes.
+                                    </FieldDescription>
+                                </div>
+                                <FpsSelect
+                                    fps={ttmlOptions.fps}
+                                    onChange={fps => setTtmlOptions({ ...ttmlOptions, fps })}
+                                />
+                            </Field>
+                        )}
+
+                        <Field orientation="horizontal" className="pt-4 border-t">
+                            <div className="flex-1">
+                                <FieldLabel>xml:lang</FieldLabel>
+                                <FieldDescription>Language code on the root &lt;tt&gt; element.</FieldDescription>
+                            </div>
+                            <Input
+                                className="w-[100px]"
+                                value={ttmlOptions.language}
+                                onChange={e => setTtmlOptions({ ...ttmlOptions, language: e.target.value })}
+                            />
+                        </Field>
+
+                        {!isNetflix && (
+                            <Field orientation="horizontal" className="pt-4 border-t">
+                                <div className="flex-1">
+                                    <FieldLabel>Emit &lt;head&gt; Styles &amp; Regions</FieldLabel>
+                                    <FieldDescription>
+                                        TTML1 only; DFXP Basic uses the single basic style.
+                                    </FieldDescription>
+                                </div>
+                                <Switch
+                                    checked={ttmlOptions.includeStyling}
+                                    onCheckedChange={c => setTtmlOptions({ ...ttmlOptions, includeStyling: c })}
+                                />
+                            </Field>
+                        )}
+                    </FieldGroup>
+                </CardContent>
+            </Card>
+        )
     }
 
     if (mode === "ytt") {

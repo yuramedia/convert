@@ -1,10 +1,10 @@
 # Yuuume ASS Converter
 
-A fully client-side, static subtitle toolkit for fansubbing workflows. Upload ASS/SSA/SRT subtitles (or a spreadsheet), pick an output mode, adjust the options, and download the result — nothing is uploaded to a server.
+A fully client-side, static subtitle toolkit for fansubbing workflows. Upload ASS/SSA/SRT/TTML/DFXP subtitles (or a spreadsheet), pick an output mode, adjust the options, and download the result — nothing is uploaded to a server.
 
 ## Features
 
-- **Six conversion modes**: Normal SRT, Keep TS, Resample, CSV, Excel (`.xlsx`), and YouTube Timed Text (`.ytt`).
+- **Seven conversion modes**: Normal SRT, Keep TS, Resample, CSV, Excel (`.xlsx`), YouTube Timed Text (`.ytt`), and TTML/DFXP (incl. Netflix Timed Text preset).
 - **Spreadsheet import**: `.csv`, `.tsv`, `.xlsx`, `.xls`, `.txt` with auto-detected column mapping and optional per-episode splitting.
 - **Quality Check** page: SubtitleEdit-style rules with severity/category filters, selective auto-fixes, diff view, and fixed-file download.
 - **Editable preview**: edit SRT timecodes/text or spreadsheet cells directly, then download the updated file.
@@ -38,7 +38,7 @@ bun start       # preview the production build
 
 ## Usage
 
-1. **Upload files**: drag and drop `.ass`, `.ssa`, `.srt`, or spreadsheet files onto the dropzone.
+1. **Upload files**: drag and drop `.ass`, `.ssa`, `.srt`, `.dfxp`, `.ttml`, TTML `.xml`, or spreadsheet files onto the dropzone.
 2. **Map columns** (spreadsheets only): confirm the detected start/end/duration/text/actor/style/layer columns and whether the first row is a header. Multi-episode sheets are split automatically.
 3. **Choose a mode** and adjust its options.
 4. **Convert**, then review and optionally edit the output in the preview.
@@ -46,14 +46,15 @@ bun start       # preview the production build
 
 ## Conversion modes
 
-| Mode     | Output          | Description                                                                                    |
-| -------- | --------------- | ---------------------------------------------------------------------------------------------- |
-| Normal   | `.srt`          | Strips override tags; maps `\b`, `\i`, `\u`, `\s` to HTML.                                     |
-| Keep TS  | `.srt`          | Preserves all ASS override tags verbatim for libass players (mpv/VLC), with `{\anN}` handling. |
-| Resample | `.ass` / `.srt` | Rescales coordinates, sizes, margins, drawings, and rotations from source to target `PlayRes`. |
-| CSV      | `.csv`          | Tabular export with configurable columns and timecode format.                                  |
-| Excel    | `.xlsx`         | Styled workbook export; supports combined multi-episode sheets.                                |
-| YTT      | `.ytt`          | YouTube Timed Text (SRV3) XML with styling, positioning, karaoke, and YouTube workarounds.     |
+| Mode      | Output            | Description                                                                                    |
+| --------- | ----------------- | ---------------------------------------------------------------------------------------------- |
+| Normal    | `.srt`            | Strips override tags; maps `\b`, `\i`, `\u`, `\s` to HTML.                                     |
+| Keep TS   | `.srt`            | Preserves all ASS override tags verbatim for libass players (mpv/VLC), with `{\anN}` handling. |
+| Resample  | `.ass` / `.srt`   | Rescales coordinates, sizes, margins, drawings, and rotations from source to target `PlayRes`. |
+| CSV       | `.csv`            | Tabular export with configurable columns and timecode format.                                  |
+| Excel     | `.xlsx`           | Styled workbook export; supports combined multi-episode sheets.                                |
+| YTT       | `.ytt`            | YouTube Timed Text (SRV3) XML with styling, positioning, karaoke, and YouTube workarounds.     |
+| TTML/DFXP | `.ttml` / `.dfxp` | W3C Timed Text XML with TTML1, DFXP Basic and Netflix Timed Text profiles.                     |
 
 ### Normal SRT
 
@@ -75,9 +76,19 @@ Exports No., Timecode In/Out, Duration, Name, Style, Layer, and Subtitle columns
 
 Generates `<timedtext format="3">` XML modeled on [YTSubConverter](https://github.com/arcusmaximus/YTSubConverter): bold/italic/underline, colors and transparency, background box, glow/shadow, font family and size mapping, alignment/`\pos`, frame-stepped `\move` snapshots, and karaoke `\k` spans. Also applies YouTube workarounds (off-white `#FEFEFE`, opacity capped at 254, dummy id=0 entries, zero-width space, dark-text overlay, italic prefetch).
 
+### TTML / DFXP (incl. Netflix)
+
+Import `.dfxp`, `.ttml`, and TTML `.xml` files (TTML1 `http://www.w3.org/ns/ttml` and legacy DFXP `ttaf1` namespaces) and export in three SubtitleEdit-compatible profiles:
+
+- **TTML 1.0**: `<head>` metadata, `<styling>` from ASS styles, 9 built-in regions, clock/frames/seconds timecodes.
+- **DFXP Basic**: SubtitleEdit `DfxpBasic` structure (`<style xml:id="basic">`, `<body style="basic">`).
+- **Netflix Timed Text**: forces `.dfxp` + `HH:MM:SS.mmm` clock times, `<ttm:title>Netflix Subtitle…</ttm:title>`, `s1` style, `topCenter`/`bottomCenter` regions, `<br/>` line breaks and inline `tts:*` spans.
+
+Supported TTML subset: `begin`/`end`/`dur` (clock-time, frames with `ttp:frameRate`/`frameRateMultiplier`, seconds, milliseconds, ticks, offset-time), `<br/>`, XML entities, `<span>` styling inherited from `<head><styling>` (`fontStyle`, `fontWeight`, `textDecoration`, `color`, `fontFamily`, `fontSize`), `<head><layout>` regions (built-in and `displayAlign`/`textAlign` custom regions mapped to `{\anN}`), and `ttm:agent` speaker metadata. Unsupported layout/styling is ignored predictably; the XML root is checked before parsing.
+
 ## Quality Check
 
-Open **Quality Check** in the app header to load an `.ass`, `.ssa`, or `.srt` file. The engine follows SubtitleEdit's default rule set across text, punctuation, timing, formatting, and casing. Issues can be filtered by severity/category, fixes can be excluded individually, diffs can be shown, and the result is downloaded as `_fixed.ass` or `_fixed.srt`.
+Open **Quality Check** in the app header to load an `.ass`, `.ssa`, `.srt`, `.dfxp`, or `.ttml` file. The engine follows SubtitleEdit's default rule set across text, punctuation, timing, formatting, and casing. Issues can be filtered by severity/category, fixes can be excluded individually, diffs can be shown, and the result is downloaded as `_fixed.ass`, `_fixed.srt`, `_fixed.ttml`, or `_fixed.dfxp`.
 
 ## Project structure
 
@@ -90,7 +101,7 @@ src/
 │   ├── home-page.tsx       # Upload → convert → preview → download orchestration
 │   ├── qc-page.tsx         # Quality Check island
 │   ├── file-dropzone.tsx   # File queue + spreadsheet mapping entry
-│   ├── mode-selector.tsx   # Six conversion modes
+│   ├── mode-selector.tsx   # Seven conversion modes
 │   ├── options-panel.tsx   # Per-mode settings
 │   ├── output-preview.tsx  # Editable SRT/XLSX preview + downloads
 │   ├── column-mapper.tsx   # Spreadsheet column mapping
@@ -107,6 +118,9 @@ src/
     ├── export-options.ts   # Shared option types/defaults and presets
     ├── timecode.ts         # Time / SMPTE formatting
     ├── ytt-writer.ts       # YTT XML serializer
+    ├── ttml-parser.ts      # TTML/DFXP XML parser (SubtitleEdit subset)
+    ├── ttml-writer.ts      # TTML1 / DFXP Basic / Netflix writer
+    ├── fixtures/           # TTML/DFXP round-trip fixtures
     ├── move-animation.ts   # Frame-stepped \move expansion
     ├── utils.ts            # Small pure helpers
     └── converters/         # One module per output format
@@ -115,10 +129,11 @@ src/
         ├── resample-ts.ts
         ├── csv-export.ts
         ├── xlsx-export.ts
-        └── ytt-export.ts
+        ├── ytt-export.ts
+        └── ttml-export.ts
 ```
 
-Pure TypeScript lives in `src/lib/`; React components only handle UI. Heavy modules (XLSX, YTT, spreadsheet parsing, QC engine) are dynamically imported at point-of-use to keep the initial bundle small.
+Pure TypeScript lives in `src/lib/`; React components only handle UI. Heavy modules (XLSX, YTT, TTML/DFXP + `@xmldom/xmldom`, spreadsheet parsing, QC engine) are dynamically imported at point-of-use to keep the initial bundle small.
 
 ## Available scripts
 

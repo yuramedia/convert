@@ -115,6 +115,41 @@ export const DEFAULT_YTT_OPTIONS: YttExportOptions = {
     applyEnhancements: true
 }
 
+// ─── TTML / DFXP ─────────────────────────────────────────────────────────────
+
+export type TtmlProfile = "ttml1" | "dfxp-basic" | "netflix"
+export type TtmlTimeFormat = "clock" | "frames" | "seconds"
+
+export interface TtmlExportOptions {
+    /** Target TTML/DFXP profile. "netflix" emits Netflix Timed Text style guide output. */
+    profile: TtmlProfile
+    /** Output file extension (NetflixTimedText uses .dfxp). */
+    extension: "ttml" | "dfxp"
+    /** xml:lang value on the root <tt> element. */
+    language: string
+    /** begin/end time expression format. */
+    timeFormat: TtmlTimeFormat
+    /** Frame rate used for "frames" time format and ttp:frameRate. */
+    fps: number
+    /** Emit <head> <styling> and <layout> definitions. */
+    includeStyling: boolean
+}
+
+export const TTML_PROFILES: { label: string; value: TtmlProfile; description: string }[] = [
+    { label: "TTML 1.0", value: "ttml1", description: "Full TTML1 with styles and 9 regions" },
+    { label: "DFXP Basic", value: "dfxp-basic", description: "SubtitleEdit DFXP Basic profile" },
+    { label: "Netflix Timed Text", value: "netflix", description: "Netflix .dfxp style guide" }
+]
+
+export const DEFAULT_TTLM_OPTIONS: TtmlExportOptions = {
+    profile: "ttml1",
+    extension: "ttml",
+    language: "en",
+    timeFormat: "clock",
+    fps: 23.976023976,
+    includeStyling: true
+}
+
 // ─── Resample ────────────────────────────────────────────────────────────────
 
 /** Resolution presets shared by the resampler UI. Lives here (not in

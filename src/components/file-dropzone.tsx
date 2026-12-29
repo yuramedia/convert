@@ -12,7 +12,7 @@ import { formatBytes } from "@/lib/utils"
 
 /** Format produced by the last conversion of a file. Captured per-file so
  *  switching modes afterwards cannot relabel older output. */
-export type OutputFormat = "srt" | "ass" | "csv" | "xlsx" | "ytt"
+export type OutputFormat = "srt" | "ass" | "csv" | "xlsx" | "ytt" | "ttml" | "dfxp"
 
 export interface QueuedFile {
     id: string
@@ -59,22 +59,30 @@ export default function FileDropzone({ files, onFilesAdded, onRemoveFile, onMapF
             for (const file of fileList) {
                 const isSpreadsheet = !!file.name.match(/\.(csv|tsv|xlsx|xls|txt)$/i)
                 const isSubtitle = !!file.name.match(/\.(ass|ssa|srt)$/i)
+                const isTtml = !!file.name.match(/\.(dfxp|ttml|xml)$/i)
 
-                if (!isSpreadsheet && !isSubtitle) {
+                if (!isSpreadsheet && !isSubtitle && !isTtml) {
                     alert(
-                        `File "${file.name}" is not supported. Please select .ass, .ssa, .srt, .csv, .tsv, .xlsx, or .xls.`
+                        `File "${file.name}" is not supported. Please select .ass, .ssa, .srt, .dfxp, .ttml, .csv, .tsv, .xlsx, or .xls.`
                     )
                     continue
                 }
 
                 try {
                     const id = crypto.randomUUID()
-                    if (isSubtitle) {
+                    if (isSubtitle || isTtml) {
                         const text = await file.text()
                         let track
                         if (file.name.match(/\.srt$/i)) {
                             const { parseSrt } = await import("@/lib/srt-parser")
                             track = parseSrt(text)
+                        } else if (isTtml) {
+                            const { isTtmlContent, parseTtml } = await import("@/lib/ttml-parser")
+                            if (!isTtmlContent(text)) {
+                                alert(`File "${file.name}" is not a valid TTML/DFXP XML document.`)
+                                continue
+                            }
+                            track = parseTtml(text)
                         } else {
                             const { parseAss } = await import("@/lib/ass-parser")
                             track = parseAss(text)
@@ -199,7 +207,7 @@ export default function FileDropzone({ files, onFilesAdded, onRemoveFile, onMapF
                 <input
                     ref={inputRef}
                     type="file"
-                    accept=".ass,.ssa,.srt,.csv,.tsv,.xlsx,.xls,.txt"
+                    accept=".ass,.ssa,.srt,.dfxp,.ttml,.xml,.csv,.tsv,.xlsx,.xls,.txt"
                     className="hidden"
                     multiple
                     onChange={handleInputChange}
@@ -227,7 +235,7 @@ export default function FileDropzone({ files, onFilesAdded, onRemoveFile, onMapF
                                 {files.length > 0 ? "Add More Files" : "Upload Subtitle or Spreadsheet Files"}
                             </p>
                             <p id="dropzone-hint" className="text-xs text-muted-foreground">
-                                Drag and drop .ass, .ssa, .srt, .csv, .tsv, .xlsx, or .xls here
+                                Drag and drop .ass, .ssa, .srt, .dfxp, .ttml, .csv, .tsv, .xlsx, or .xls here
                             </p>
                         </div>
                     </div>

@@ -52,6 +52,8 @@ export interface AssStyle {
     Justify: number
     /** Raw fields from file for lossless roundtrip */
     _raw: Record<string, string>
+    /** Internal TTML default style synthesized for ASS compatibility; never emitted to TTML. */
+    ttmlSynthetic?: boolean
 }
 
 export interface AssEvent {
@@ -66,6 +68,8 @@ export interface AssEvent {
     MarginV: number
     Effect: string
     Text: string
+    /** Internal TTML style chain (body -> div -> p) used for lossless TTML export; never written to ASS. */
+    ttmlStyleIds?: string[]
 }
 
 export interface AssTrack {
@@ -77,6 +81,8 @@ export interface AssTrack {
     trackType: "ASS" | "SSA" | "Unknown"
     /** Raw sections preserved for roundtrip (fonts, graphics, etc.) */
     rawSections: { name: string; lines: string[] }[]
+    /** Internal TTML body-level style chain used for lossless TTML export; never written to ASS. */
+    ttmlBodyStyleIds?: string[]
 }
 
 // ─── Default formats (from libass ass.c) ─────────────────────────────────────
