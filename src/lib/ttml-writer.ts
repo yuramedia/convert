@@ -257,7 +257,7 @@ export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: st
     const lang = escapeTtmlXml(options.language || "en")
     const ttpAttrs =
         options.profile === "ttml1"
-            ? ` xmlns:ttp="${TTML_TTP_NS}" ttp:timeBase="${timeFormat === "frames" ? "frames" : "media"}"` +
+            ? ` xmlns:ttp="${TTML_TTP_NS}" ttp:timeBase="media"` +
               (timeFormat === "frames" ? frameRateAttributes(fps) : "")
             : ""
     const head = buildHead(track, options, title)
@@ -302,13 +302,16 @@ export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: st
             region = ` region="${BUILTIN_REGIONS[effectiveAlignment - 1]}"`
         }
 
-        const styleAttr =
-            options.profile === "ttml1" && options.includeStyling && event.Style !== "Default"
-                ? (() => {
-                      const xmlId = styleXmlIds.get(event.Style)
-                      return xmlId ? ` style="${xmlId}"` : ""
-                  })()
-                : ""
+        const styleChain = event.Effect.startsWith("ttml-styles:")
+            ? event.Effect.slice("ttml-styles:".length).trim().split(/\s+/)
+            : event.Style !== "Default"
+              ? [event.Style]
+              : []
+        const styleXmlIdsForEvent =
+            options.profile === "ttml1" && options.includeStyling
+                ? styleChain.map(id => styleXmlIds.get(id)).filter((id): id is string => !!id)
+                : []
+        const styleAttr = styleXmlIdsForEvent.length > 0 ? ` style="${styleXmlIdsForEvent.join(" ")}"` : ""
 
         const id = options.profile === "dfxp-basic" ? "" : ` xml:id="p${++index}"`
         const begin = formatTtmlTime(event.Start, timeFormat, fps)

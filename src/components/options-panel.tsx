@@ -286,6 +286,21 @@ export default function OptionsPanel({
                             </Select>
                         </Field>
 
+                        {!isNetflix && ttmlOptions.timeFormat === "frames" && (
+                            <Field orientation="horizontal" className="pt-4 border-t">
+                                <div className="flex-1">
+                                    <FieldLabel>System FPS</FieldLabel>
+                                    <FieldDescription>
+                                        Declares ttp:frameRate for HH:MM:SS:FF timecodes.
+                                    </FieldDescription>
+                                </div>
+                                <FpsSelect
+                                    fps={ttmlOptions.fps}
+                                    onChange={fps => setTtmlOptions({ ...ttmlOptions, fps })}
+                                />
+                            </Field>
+                        )}
+
                         <Field orientation="horizontal" className="pt-4 border-t">
                             <div className="flex-1">
                                 <FieldLabel>xml:lang</FieldLabel>

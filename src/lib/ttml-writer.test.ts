@@ -82,7 +82,7 @@ describe("writeTtml profiles", () => {
     it("supports frames and seconds time formats for TTML1", () => {
         const frames = writeTtml(track, { ...opts("ttml1"), timeFormat: "frames", fps: 25 })
         expect(frames).toContain('begin="00:00:01:00"')
-        expect(frames).toContain('ttp:timeBase="frames" ttp:frameRate="25"')
+        expect(frames).toContain('ttp:timeBase="media" ttp:frameRate="25"')
         const ntsc = writeTtml(track, { ...opts("ttml1"), timeFormat: "frames", fps: 23.976023976 })
         expect(ntsc).toContain('ttp:frameRate="24" ttp:frameRateMultiplier="1000 1001"')
         const seconds = writeTtml(track, { ...opts("ttml1"), timeFormat: "seconds" })
@@ -106,6 +106,23 @@ Dialogue: 0,0:00:01.00,0:00:02.00,Top,,0,0,0,,Sign
         expect(ttml1).toContain('begin="00:00:01.000" end="00:00:02.000" style="s1" region="topCenter"')
         const netflix = writeTtml(topTrack, opts("netflix"))
         expect(netflix).toContain('begin="00:00:01.000" end="00:00:02.000" region="topCenter"')
+    })
+
+    it("emits all valid style refs from an event style chain", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+Style: base,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+Style: extra,Arial,30,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:02.00,base,,0,0,0,ttml-styles:base extra,Chain
+`
+        const chainTrack = parseAss(ass)
+        const xml = writeTtml(chainTrack, opts("ttml1"))
+        expect(xml).toContain('style="s1 s2"')
     })
 
     it("does not reference undefined regions when includeStyling is false", () => {

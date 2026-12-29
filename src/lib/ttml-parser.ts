@@ -97,7 +97,7 @@ export function detectTtmlProfile(content: string): TtmlProfile {
 export function parseTtmlTime(
     expression: string,
     fps: number,
-    timeBase: string = "media",
+    _timeBase: string = "media",
     parentOffsetMs: number = 0
 ): number | null {
     let expr = expression.trim()
@@ -125,11 +125,11 @@ export function parseTtmlTime(
         const nums = parts.map(p => parseInt(p, 10))
         if (nums.some(n => Number.isNaN(n))) return null
 
-        const framesMode = timeBase === "frames"
-        if (nums.length >= 4 && (framesMode || fractionSep.test(":"))) {
-            // HH:MM:SS:FF — last part is frames when timeBase=frames or ':' separator used
+        // HH:MM:SS:FF (4 colon-separated integer parts, no decimal fraction)
+        const isFrameSyntax = expr.split(":").length === 4 && !/[.,]/.test(expr) && parts.length === 4
+        if (nums.length >= 4 && (isFrameSyntax || fractionSep.test(":"))) {
             const secs = (nums[0] * 60 + nums[1]) * 60 + nums[2]
-            if (framesMode || (parts.length === 4 && expr.split(":").length === 4)) {
+            if (isFrameSyntax) {
                 ms = (secs + nums[3] / effectiveFps) * 1000
             } else {
                 const frac = parseFloat("0." + parts[3])
@@ -482,22 +482,30 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
         }
         if (endMs === null || endMs <= beginMs) continue
 
-        const styleIds = (
-            getAttr(p, "style") ??
-            (parentDiv ? getAttr(parentDiv, "style") : undefined) ??
-            (body ? getAttr(body, "style") : undefined) ??
-            ""
-        )
-            .trim()
-            .split(/\s+/)
-        const styleId = styleIds.find(id => styles.has(id))
+        // Resolve style chains and inheritance (p -> div -> body), ignoring unknown IDs
+        const styleIds = [
+            ...(getAttr(p, "style") ?? "").trim().split(/\s+/),
+            ...(parentDiv ? (getAttr(parentDiv, "style") ?? "").trim().split(/\s+/) : []),
+            ...(body ? (getAttr(body, "style") ?? "").trim().split(/\s+/) : [])
+        ]
+        const validStyleIds = [...new Set(styleIds.filter(id => id && styles.has(id)))]
+        const styleId = validStyleIds[0]
         const regionId = getAttr(p, "region")
+        const styleAlignment = validStyleIds
+            .map(id => regionToAlignment(id, styles.get(id)))
+            .find(a => a !== null && a !== 2)
         const alignment =
-            (regionId ? regionToAlignment(regionId, regions.get(regionId)) : null) ??
-            (styleId ? (assStyles.find(s => s.Name === styleId)?.Alignment ?? null) : null)
+            (regionId ? regionToAlignment(regionId, regions.get(regionId)) : null) ?? styleAlignment ?? null
 
-        const defaultAssColor = ttmlColorToAss(styleId ? styles.get(styleId)?.color : undefined) ?? "&H00FFFFFF&"
-        const preserveSpace = getAttr(p, "space") === "preserve"
+        const defaultAssColor =
+            ttmlColorToAss(validStyleIds.map(id => styles.get(id)?.color).find(Boolean)) ?? "&H00FFFFFF&"
+        const preserveSpace =
+            [
+                getAttr(p, "space"),
+                parentDiv ? getAttr(parentDiv, "space") : undefined,
+                body ? getAttr(body, "space") : undefined,
+                getAttr(root, "space")
+            ].find(value => value !== undefined) === "preserve"
         let text = collectText(p, divStyle, styles, preserveSpace, defaultAssColor)
         if (!text.trim()) continue
 
@@ -514,7 +522,7 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             MarginL: 0,
             MarginR: 0,
             MarginV: 0,
-            Effect: "",
+            Effect: validStyleIds.length > 1 ? `ttml-styles:${validStyleIds.join(" ")}` : "",
             Text: text
         })
     }

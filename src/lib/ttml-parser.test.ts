@@ -175,6 +175,32 @@ describe("parseTtmlDetailed", () => {
         expect(parseTtml(xml).events[0].Text).toContain("{\\c&H00FFFFFF&} plain")
     })
 
+    it("preserves style chains and falls back to body style when p style is unknown", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="base" tts:fontFamily="Arial"/>
+            <style xml:id="extra" tts:fontSize="30px"/>
+            <style xml:id="bodyStyle" tts:color="#00FF00"/>
+          </styling></head>
+          <body style="bodyStyle"><div>
+            <p begin="00:00:01.000" end="00:00:02.000" style="base extra">Chain</p>
+            <p begin="00:00:03.000" end="00:00:04.000" style="missing">Fallback</p>
+          </div></body>
+        </tt>`
+        const track = parseTtml(xml)
+        expect(track.events[0].Style).toBe("base")
+        expect(track.events[0].Effect).toBe("ttml-styles:base extra bodyStyle")
+        expect(track.events[1].Style).toBe("bodyStyle")
+        expect(track.events[1].Effect).toBe("")
+    })
+
+    it("inherits xml:space=preserve from root/body/div", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xml:space="preserve">
+          <body><div><p begin="00:00:01.000" end="00:00:02.000">  a   b  </p></div></body>
+        </tt>`
+        expect(parseTtml(xml).events[0].Text).toBe("  a   b  ")
+    })
+
     it("normalizes pretty-print whitespace unless xml:space=preserve", () => {
         const xml = `<tt xmlns="http://www.w3.org/ns/ttml">
           <body><div>
