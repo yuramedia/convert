@@ -10,6 +10,7 @@ import {
     DEFAULT_YTT_OPTIONS,
     RESOLUTION_PRESETS,
     FPS_PRESETS,
+    TTML_LANGUAGES,
     TTML_PROFILES,
     type CsvExportOptions,
     type TtmlExportOptions,
@@ -18,6 +19,14 @@ import {
 } from "@/lib/export-options"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList
+} from "@/components/ui/combobox"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui/field"
@@ -303,14 +312,43 @@ export default function OptionsPanel({
 
                         <Field orientation="horizontal" className="pt-4 border-t">
                             <div className="flex-1">
-                                <FieldLabel>xml:lang</FieldLabel>
-                                <FieldDescription>Language code on the root &lt;tt&gt; element.</FieldDescription>
+                                <FieldLabel htmlFor="ttml-language">xml:lang</FieldLabel>
+                                <FieldDescription>
+                                    Language code on the root &lt;tt&gt; element (BCP 47; custom tags allowed).
+                                </FieldDescription>
                             </div>
-                            <Input
-                                className="w-[100px]"
+                            <Combobox
+                                items={TTML_LANGUAGES.map(lang => lang.code)}
                                 value={ttmlOptions.language}
-                                onChange={e => setTtmlOptions({ ...ttmlOptions, language: e.target.value })}
-                            />
+                                onValueChange={language => setTtmlOptions({ ...ttmlOptions, language: language ?? "" })}
+                                inputValue={ttmlOptions.language}
+                                onInputValueChange={language => setTtmlOptions({ ...ttmlOptions, language })}
+                                filter={(code: string, query: string) => {
+                                    const q = query.trim().toLowerCase()
+                                    if (!q) return true
+                                    const label = TTML_LANGUAGES.find(lang => lang.code === code)?.label ?? ""
+                                    return code.toLowerCase().includes(q) || label.toLowerCase().includes(q)
+                                }}
+                                autoHighlight
+                            >
+                                <ComboboxInput
+                                    id="ttml-language"
+                                    className="w-[220px]"
+                                    placeholder="e.g. en, ja, pt-BR"
+                                    showClear
+                                />
+                                <ComboboxContent>
+                                    <ComboboxEmpty>Use custom BCP 47 code</ComboboxEmpty>
+                                    <ComboboxList>
+                                        {code => (
+                                            <ComboboxItem key={code} value={code}>
+                                                <span className="font-mono text-xs text-muted-foreground">{code}</span>
+                                                <span>{TTML_LANGUAGES.find(lang => lang.code === code)?.label}</span>
+                                            </ComboboxItem>
+                                        )}
+                                    </ComboboxList>
+                                </ComboboxContent>
+                            </Combobox>
                         </Field>
 
                         {!isNetflix && (
