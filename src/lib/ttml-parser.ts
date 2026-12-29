@@ -440,6 +440,16 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
     const assStyles: AssStyle[] = [makeDefaultStyle()]
     for (const [id, style] of styles) {
         const color = ttmlColorToAss(style.color)
+        const raw: Record<string, string> = {}
+        if (style.fontFamily !== undefined) raw["tts:fontFamily"] = style.fontFamily
+        if (style.fontSize !== undefined) raw["tts:fontSize"] = style.fontSize
+        if (style.color !== undefined) raw["tts:color"] = style.color
+        if (style.fontWeight !== undefined) raw["tts:fontWeight"] = style.fontWeight
+        if (style.fontStyle !== undefined) raw["tts:fontStyle"] = style.fontStyle
+        if (style.textDecoration !== undefined) raw["tts:textDecoration"] = style.textDecoration
+        if (style.textAlign !== undefined) raw["tts:textAlign"] = style.textAlign
+        if (style.displayAlign !== undefined) raw["tts:displayAlign"] = style.displayAlign
+
         assStyles.push({
             ...makeDefaultStyle(),
             Name: id,
@@ -451,7 +461,7 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             Underline: style.textDecoration === "underline",
             StrikeOut: style.textDecoration === "line-through",
             Alignment: regionToAlignment(id, style) ?? 2,
-            _raw: {}
+            _raw: raw
         })
     }
 
@@ -482,23 +492,30 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
         }
         if (endMs === null || endMs <= beginMs) continue
 
-        // Resolve style chains and inheritance (p -> div -> body), ignoring unknown IDs
-        const styleIds = [
-            ...(getAttr(p, "style") ?? "").trim().split(/\s+/),
+        // Cascade order body -> div -> p: later (innermost) styles win on re-read.
+        const cascadeIds = [
+            ...(body ? (getAttr(body, "style") ?? "").trim().split(/\s+/) : []),
             ...(parentDiv ? (getAttr(parentDiv, "style") ?? "").trim().split(/\s+/) : []),
-            ...(body ? (getAttr(body, "style") ?? "").trim().split(/\s+/) : [])
+            ...(getAttr(p, "style") ?? "").trim().split(/\s+/)
         ]
-        const validStyleIds = [...new Set(styleIds.filter(id => id && styles.has(id)))]
-        const styleId = validStyleIds[0]
+        const lastPos = new Map<string, number>()
+        cascadeIds.forEach((id, i) => {
+            if (id) lastPos.set(id, i)
+        })
+        const validStyleIds = [...lastPos.entries()]
+            .filter(([id]) => styles.has(id))
+            .sort((a, b) => a[1] - b[1])
+            .map(([id]) => id)
+        const styleId = validStyleIds[validStyleIds.length - 1]
         const regionId = getAttr(p, "region")
-        const styleAlignment = validStyleIds
+        const styleAlignment = [...validStyleIds]
+            .reverse()
             .map(id => regionToAlignment(id, styles.get(id)))
             .find(a => a !== null && a !== 2)
         const alignment =
             (regionId ? regionToAlignment(regionId, regions.get(regionId)) : null) ?? styleAlignment ?? null
 
-        const defaultAssColor =
-            ttmlColorToAss(validStyleIds.map(id => styles.get(id)?.color).find(Boolean)) ?? "&H00FFFFFF&"
+        const defaultAssColor = ttmlColorToAss(divStyle.color) ?? "&H00FFFFFF&"
         const preserveSpace =
             [
                 getAttr(p, "space"),
@@ -522,8 +539,9 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             MarginL: 0,
             MarginR: 0,
             MarginV: 0,
-            Effect: validStyleIds.length > 1 ? `ttml-styles:${validStyleIds.join(" ")}` : "",
-            Text: text
+            Effect: "",
+            Text: text,
+            ttmlStyleIds: validStyleIds.length > 0 ? validStyleIds : undefined
         })
     }
 
@@ -541,10 +559,7 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             YCbCrMatrix: "",
             Kerning: true,
             LayoutResX: 1920,
-            LayoutResY: 1080,
-            TtmlProfile: profile,
-            TtmlLanguage: language,
-            TtmlFrameRate: frameRate
+            LayoutResY: 1080
         },
         styles: assStyles,
         events,

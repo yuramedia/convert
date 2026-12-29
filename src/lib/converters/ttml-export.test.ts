@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test"
 import { parseAss } from "../ass-parser"
+import { writeAss } from "../ass-writer"
 import { parseTtml, parseTtmlDetailed } from "../ttml-parser"
 import { convertNormalSrt } from "./normal-srt"
 import { convertToTtml } from "./ttml-export"
@@ -69,6 +70,14 @@ describe("TTML/DFXP round-trip with SubtitleEdit fixtures", () => {
         expect(track.events[0].Text).toBe("Frames")
         expect(track.events[1].Text).toBe("Seconds and duration")
         expect(track.events[2].Text).toBe("Offset duration")
+    })
+
+    it("does not leak internal TTML style metadata into ASS Effect", async () => {
+        const track = parseTtml(await fixture("ttml1-namespaces.ttml"))
+        const ass = writeAss(track)
+        expect(ass).not.toContain("ttml-styles")
+        expect(ass).toMatch(/Dialogue: 0,0:00:01\.00,0:00:03\.00,s0,,0,0,0,,/)
+        expect(ass).not.toContain("TtmlProfile")
     })
 
     it("feeds parsed TTML into existing conversion modes (Normal SRT)", async () => {

@@ -188,10 +188,12 @@ describe("parseTtmlDetailed", () => {
           </div></body>
         </tt>`
         const track = parseTtml(xml)
-        expect(track.events[0].Style).toBe("base")
-        expect(track.events[0].Effect).toBe("ttml-styles:base extra bodyStyle")
+        // Cascade order: body -> div -> p (innermost wins on re-read)
+        expect(track.events[0].Style).toBe("extra")
+        expect(track.events[0].Effect).toBe("")
+        expect(track.events[0].ttmlStyleIds).toEqual(["bodyStyle", "base", "extra"])
         expect(track.events[1].Style).toBe("bodyStyle")
-        expect(track.events[1].Effect).toBe("")
+        expect(track.events[1].ttmlStyleIds).toEqual(["bodyStyle"])
     })
 
     it("inherits xml:space=preserve from root/body/div", () => {

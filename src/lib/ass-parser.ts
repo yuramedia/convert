@@ -66,6 +66,8 @@ export interface AssEvent {
     MarginV: number
     Effect: string
     Text: string
+    /** Internal TTML style chain (body -> div -> p) used for lossless TTML export; never written to ASS. */
+    ttmlStyleIds?: string[]
 }
 
 export interface AssTrack {

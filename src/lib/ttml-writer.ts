@@ -224,6 +224,16 @@ function buildHead(track: AssTrack, options: TtmlExportOptions, title: string): 
     // TTML 1.0 full profile
     const styleLines = options.includeStyling
         ? track.styles.slice(0, 24).map((style, i) => {
+              // Preserve only explicitly defined TTML properties so an incomplete
+              // style in a chain does not overwrite earlier styles with defaults.
+              const raw = style._raw
+              const defined = raw
+                  ? Object.entries(raw)
+                        .filter(([key]) => key.startsWith("tts:"))
+                        .map(([key, value]) => ` ${key}="${escapeTtmlXml(value)}"`)
+                        .join("")
+                  : ""
+              if (defined) return `      <style xml:id="s${i}"${defined}/>`
               const color = assColorToTtml(style.PrimaryColour) ?? "#FFFFFF"
               const fontWeight = style.Bold ? "bold" : "normal"
               const fontStyle = style.Italic ? "italic" : "normal"
@@ -256,7 +266,7 @@ export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: st
     const fps = Math.max(0.001, options.fps || 23.976023976)
     const lang = escapeTtmlXml(options.language || "en")
     const ttpAttrs =
-        options.profile === "ttml1"
+        options.profile === "ttml1" || timeFormat === "frames"
             ? ` xmlns:ttp="${TTML_TTP_NS}" ttp:timeBase="media"` +
               (timeFormat === "frames" ? frameRateAttributes(fps) : "")
             : ""
@@ -302,11 +312,7 @@ export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: st
             region = ` region="${BUILTIN_REGIONS[effectiveAlignment - 1]}"`
         }
 
-        const styleChain = event.Effect.startsWith("ttml-styles:")
-            ? event.Effect.slice("ttml-styles:".length).trim().split(/\s+/)
-            : event.Style !== "Default"
-              ? [event.Style]
-              : []
+        const styleChain = event.ttmlStyleIds ? event.ttmlStyleIds : event.Style !== "Default" ? [event.Style] : []
         const styleXmlIdsForEvent =
             options.profile === "ttml1" && options.includeStyling
                 ? styleChain.map(id => styleXmlIds.get(id)).filter((id): id is string => !!id)

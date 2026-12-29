@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test"
 import { parseAss } from "./ass-parser"
+import { parseTtml } from "./ttml-parser"
 import { DEFAULT_TTLM_OPTIONS, type TtmlExportOptions } from "./export-options"
 import { assTextToTtmlInner, escapeTtmlXml, formatTtmlTime, writeTtml } from "./ttml-writer"
 
@@ -118,11 +119,34 @@ Style: base,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100
 Style: extra,Arial,30,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:01.00,0:00:02.00,base,,0,0,0,ttml-styles:base extra,Chain
+Dialogue: 0,0:00:01.00,0:00:02.00,base,,0,0,0,,Chain
 `
         const chainTrack = parseAss(ass)
+        chainTrack.events[0].ttmlStyleIds = ["base", "extra"]
         const xml = writeTtml(chainTrack, opts("ttml1"))
         expect(xml).toContain('style="s1 s2"')
+        expect(chainTrack.events[0].Effect).toBe("")
+    })
+
+    it("emits only defined TTML properties per style so partial styles do not override defaults", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="base" tts:fontFamily="Georgia" tts:fontSize="36px"/>
+            <style xml:id="extra" tts:fontSize="30px"/>
+          </styling></head>
+          <body><div><p begin="00:00:01.000" end="00:00:02.000" style="base extra">Chain</p></div></body>
+        </tt>`
+        const out = writeTtml(parseTtml(xml), opts("ttml1"))
+        expect(out).toContain('<style xml:id="s1" tts:fontFamily="Georgia" tts:fontSize="36px"/>')
+        expect(out).toContain('<style xml:id="s2" tts:fontSize="30px"/>')
+        expect(out).not.toContain('<style xml:id="s2" tts:fontFamily="Arial"')
+    })
+
+    it("declares ttp:frameRate for DFXP Basic with frames timecodes", () => {
+        const frames = writeTtml(track, { ...opts("dfxp-basic"), timeFormat: "frames", fps: 25 })
+        expect(frames).toContain('xmlns:ttp="http://www.w3.org/ns/ttml#parameter"')
+        expect(frames).toContain('ttp:timeBase="media" ttp:frameRate="25"')
+        expect(frames).toContain('begin="00:00:01:00"')
     })
 
     it("does not reference undefined regions when includeStyling is false", () => {
