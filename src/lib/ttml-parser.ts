@@ -269,7 +269,13 @@ function regionToAlignment(id: string | undefined, style: TtmlStyle | undefined)
     return null
 }
 
-function collectText(node: XmlElement, parentStyle: TtmlStyle, styles: Map<string, TtmlStyle>): string {
+function collectText(
+    node: XmlElement,
+    parentStyle: TtmlStyle,
+    styles: Map<string, TtmlStyle>,
+    preserveSpace: boolean,
+    defaultAssColor: string
+): string {
     let result = ""
     const openTags: string[] = []
     let lastColor: string | null = null
@@ -291,7 +297,7 @@ function collectText(node: XmlElement, parentStyle: TtmlStyle, styles: Map<strin
         setToggle("u", style.textDecoration === "underline")
         setToggle("s", style.textDecoration === "line-through")
         const color = ttmlColorToAss(style.color)
-        if (color && color !== lastColor) result += `{\\c${color}}`
+        if (color !== lastColor) result += `{\\c${color ?? defaultAssColor}}`
         lastColor = color
     }
 
@@ -328,8 +334,16 @@ function collectText(node: XmlElement, parentStyle: TtmlStyle, styles: Map<strin
 
     visit(node, parentStyle)
     closeAll()
-    // Collapse empty tag pairs produced by nested style resets
-    return result.replace(/\{\\[bius]0\}\{\\[bius]1\}/g, "").replace(/\{\\[bius]1\}\{\\[bius]0\}/g, "")
+    let output = result.replace(/\{\\[bius]0\}\{\\[bius]1\}/g, "").replace(/\{\\[bius]1\}\{\\[bius]0\}/g, "")
+    if (!preserveSpace) {
+        // TTML xml:space="default": collapse whitespace runs to one space and
+        // trim around forced breaks / paragraph edges; xml:space="preserve" keeps them.
+        output = output
+            .split("\\N")
+            .map(line => line.replace(/[\t\r\n ]+/g, " ").replace(/^ +| +$/g, ""))
+            .join("\\N")
+    }
+    return output
 }
 
 function fontSizeToAss(size: string | undefined): number {
@@ -468,12 +482,23 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
         }
         if (endMs === null || endMs <= beginMs) continue
 
-        const regionId = getAttr(p, "region") ?? getAttr(p, "style")
-        const alignment = regionToAlignment(regionId, regionId ? regions.get(regionId) : undefined)
-        let text = collectText(p, divStyle, styles)
-        if (getAttr(p, "space") !== "preserve" && getAttr(p, "xml:space") !== "preserve") {
-            text = text.replace(/^[\t\r\n ]+|[\t\r\n ]+$/g, "")
-        }
+        const styleIds = (
+            getAttr(p, "style") ??
+            (parentDiv ? getAttr(parentDiv, "style") : undefined) ??
+            (body ? getAttr(body, "style") : undefined) ??
+            ""
+        )
+            .trim()
+            .split(/\s+/)
+        const styleId = styleIds.find(id => styles.has(id))
+        const regionId = getAttr(p, "region")
+        const alignment =
+            (regionId ? regionToAlignment(regionId, regions.get(regionId)) : null) ??
+            (styleId ? (assStyles.find(s => s.Name === styleId)?.Alignment ?? null) : null)
+
+        const defaultAssColor = ttmlColorToAss(styleId ? styles.get(styleId)?.color : undefined) ?? "&H00FFFFFF&"
+        const preserveSpace = getAttr(p, "space") === "preserve"
+        let text = collectText(p, divStyle, styles, preserveSpace, defaultAssColor)
         if (!text.trim()) continue
 
         if (alignment !== null && alignment !== 2) text = `{\\an${alignment}}` + text
@@ -484,7 +509,7 @@ export function parseTtmlDetailed(content: string): TtmlParseResult {
             Layer: 0,
             Start: Math.round(beginMs),
             End: Math.round(endMs),
-            Style: "Default",
+            Style: styleId ?? "Default",
             Name: agentId ? (agentNames.get(agentId) ?? "") : "",
             MarginL: 0,
             MarginR: 0,

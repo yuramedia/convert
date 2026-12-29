@@ -74,6 +74,14 @@ function pad2(n: number): string {
     return String(n).padStart(2, "0")
 }
 
+/** Emit ttp:frameRate (+ multiplier for NTSC fractional rates) for frames timebase. */
+function frameRateAttributes(fps: number): string {
+    if (Math.abs(fps - 23.976023976) < 0.01) return ' ttp:frameRate="24" ttp:frameRateMultiplier="1000 1001"'
+    if (Math.abs(fps - 29.97002997) < 0.01) return ' ttp:frameRate="30" ttp:frameRateMultiplier="1000 1001"'
+    if (Math.abs(fps - 59.94005994) < 0.01) return ' ttp:frameRate="60" ttp:frameRateMultiplier="1000 1001"'
+    return ` ttp:frameRate="${Math.max(1, Math.round(fps))}"`
+}
+
 interface InlineStyle {
     bold: boolean
     italic: boolean
@@ -232,6 +240,7 @@ function buildHead(track: AssTrack, options: TtmlExportOptions, title: string): 
           })
         : []
 
+    const layout = regions.length > 0 ? `    <layout>\n${regions.join("\n")}\n    </layout>\n` : ""
     return `  <head>
     <metadata>
       <ttm:title>${safeTitle}</ttm:title>
@@ -239,18 +248,20 @@ function buildHead(track: AssTrack, options: TtmlExportOptions, title: string): 
     <styling>
 ${styleLines.join("\n")}
     </styling>
-    <layout>
-${regions.join("\n")}
-    </layout>
-  </head>`
+${layout}  </head>`
 }
 
 export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: string = "Subtitles"): string {
     const timeFormat = options.timeFormat
     const fps = Math.max(0.001, options.fps || 23.976023976)
     const lang = escapeTtmlXml(options.language || "en")
-    const ttpAttrs = options.profile === "ttml1" ? ' xmlns:ttp="' + TTML_TTP_NS + '" ttp:timeBase="media"' : ""
+    const ttpAttrs =
+        options.profile === "ttml1"
+            ? ` xmlns:ttp="${TTML_TTP_NS}" ttp:timeBase="${timeFormat === "frames" ? "frames" : "media"}"` +
+              (timeFormat === "frames" ? frameRateAttributes(fps) : "")
+            : ""
     const head = buildHead(track, options, title)
+    const styleXmlIds = new Map(track.styles.slice(0, 24).map((style, i) => [style.Name, `s${i}`]))
     const bodyStyle =
         options.profile === "netflix"
             ? ' style="s1" xml:id="d1"'
@@ -274,20 +285,35 @@ export function writeTtml(track: AssTrack, options: TtmlExportOptions, title: st
         const { content, alignment } = assTextToTtmlInner(event.Text)
         if (!content) continue
 
+        const styleAlignmentRaw = track.styles.find(s => s.Name === event.Style)?.Alignment
+        const styleAlignment =
+            styleAlignmentRaw !== undefined && styleAlignmentRaw >= 1 && styleAlignmentRaw <= 9
+                ? styleAlignmentRaw
+                : null
+        const effectiveAlignment = alignment ?? styleAlignment
+
         let region = ""
         if (options.profile === "netflix") {
             region =
-                alignment !== null && alignment >= 7 && alignment <= 9
+                effectiveAlignment !== null && effectiveAlignment >= 7 && effectiveAlignment <= 9
                     ? ' region="topCenter"'
                     : ' region="bottomCenter"'
-        } else if (options.profile === "ttml1" && alignment !== null) {
-            region = ` region="${BUILTIN_REGIONS[alignment - 1]}"`
+        } else if (options.profile === "ttml1" && options.includeStyling && effectiveAlignment !== null) {
+            region = ` region="${BUILTIN_REGIONS[effectiveAlignment - 1]}"`
         }
+
+        const styleAttr =
+            options.profile === "ttml1" && options.includeStyling && event.Style !== "Default"
+                ? (() => {
+                      const xmlId = styleXmlIds.get(event.Style)
+                      return xmlId ? ` style="${xmlId}"` : ""
+                  })()
+                : ""
 
         const id = options.profile === "dfxp-basic" ? "" : ` xml:id="p${++index}"`
         const begin = formatTtmlTime(event.Start, timeFormat, fps)
         const end = formatTtmlTime(event.End, timeFormat, fps)
-        lines.push(`      <p${id} begin="${begin}" end="${end}"${region}>${content}</p>`)
+        lines.push(`      <p${id} begin="${begin}" end="${end}"${styleAttr}${region}>${content}</p>`)
     }
 
     lines.push("    </div>", "  </body>", "</tt>")

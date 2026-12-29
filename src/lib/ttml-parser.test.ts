@@ -147,4 +147,46 @@ describe("parseTtmlDetailed", () => {
         expect(() => parseTtml("<html/>")).toThrow()
         expect(() => parseTtml(`<tt xmlns="http://www.w3.org/ns/ttml"><body><p>`)).toThrow()
     })
+
+    it("maps TTML <style> to AssTrack styles, event.Style and alignment", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <head><styling>
+            <style xml:id="Top" tts:fontFamily="Georgia" tts:fontSize="36px" tts:color="#FF0000" tts:fontWeight="bold" tts:displayAlign="before" tts:textAlign="center"/>
+          </styling></head>
+          <body><div><p begin="00:00:01.000" end="00:00:02.000" style="Top">Top sign</p></div></body>
+        </tt>`
+        const track = parseTtml(xml)
+        const style = track.styles.find(s => s.Name === "Top")
+        expect(style).toBeDefined()
+        expect(style!.FontName).toBe("Georgia")
+        expect(style!.FontSize).toBe(36)
+        expect(style!.Bold).toBe(true)
+        expect(style!.PrimaryColour).toBe("&H0000FF&")
+        expect(style!.Alignment).toBe(8)
+        expect(track.events[0].Style).toBe("Top")
+        expect(track.events[0].Text).toContain("{\\an8}")
+        expect(track.events[0].Text).toContain("Top sign")
+    })
+
+    it("resets tts:color when leaving a coloured span", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+          <body><div><p begin="00:00:01.000" end="00:00:02.000">before <span tts:color="#FF0000">red</span> plain</p></div></body>
+        </tt>`
+        expect(parseTtml(xml).events[0].Text).toContain("{\\c&H00FFFFFF&} plain")
+    })
+
+    it("normalizes pretty-print whitespace unless xml:space=preserve", () => {
+        const xml = `<tt xmlns="http://www.w3.org/ns/ttml">
+          <body><div>
+            <p begin="00:00:01.000" end="00:00:02.000">
+              Hello
+              <span>world</span>
+            </p>
+            <p begin="00:00:03.000" end="00:00:04.000" xml:space="preserve">  Kept   spaces  </p>
+          </div></body>
+        </tt>`
+        const events = parseTtml(xml).events
+        expect(events[0].Text).toBe("Hello world")
+        expect(events[1].Text).toBe("  Kept   spaces  ")
+    })
 })

@@ -82,7 +82,36 @@ describe("writeTtml profiles", () => {
     it("supports frames and seconds time formats for TTML1", () => {
         const frames = writeTtml(track, { ...opts("ttml1"), timeFormat: "frames", fps: 25 })
         expect(frames).toContain('begin="00:00:01:00"')
+        expect(frames).toContain('ttp:timeBase="frames" ttp:frameRate="25"')
+        const ntsc = writeTtml(track, { ...opts("ttml1"), timeFormat: "frames", fps: 23.976023976 })
+        expect(ntsc).toContain('ttp:frameRate="24" ttp:frameRateMultiplier="1000 1001"')
         const seconds = writeTtml(track, { ...opts("ttml1"), timeFormat: "seconds" })
         expect(seconds).toContain('begin="1.000s"')
+    })
+
+    it("maps ASS style name and style alignment to <p style> and region", () => {
+        const ass = `[Script Info]
+ScriptType: v4.00+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+Style: Top,Georgia,36,&H0000FF&,&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,8,10,10,10,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:02.00,Top,,0,0,0,,Sign
+`
+        const topTrack = parseAss(ass)
+        const ttml1 = writeTtml(topTrack, opts("ttml1"))
+        expect(ttml1).toContain('style xml:id="s1" tts:fontFamily="Georgia"')
+        expect(ttml1).toContain('begin="00:00:01.000" end="00:00:02.000" style="s1" region="topCenter"')
+        const netflix = writeTtml(topTrack, opts("netflix"))
+        expect(netflix).toContain('begin="00:00:01.000" end="00:00:02.000" region="topCenter"')
+    })
+
+    it("does not reference undefined regions when includeStyling is false", () => {
+        const xml = writeTtml(track, { ...opts("ttml1"), includeStyling: false })
+        expect(xml).not.toContain("<layout>")
+        expect(xml).not.toContain("region=")
+        expect(xml).not.toContain('style="s1"')
     })
 })
