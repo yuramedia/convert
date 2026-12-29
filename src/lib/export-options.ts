@@ -141,6 +141,34 @@ export const TTML_PROFILES: { label: string; value: TtmlProfile; description: st
     { label: "Netflix Timed Text", value: "netflix", description: "Netflix .dfxp style guide" }
 ]
 
+/** Common BCP 47 language tags suggested in the xml:lang combobox (any valid tag is allowed). */
+export const TTML_LANGUAGES: { code: string; label: string }[] = [
+    { code: "en", label: "English" },
+    { code: "en-US", label: "English (US)" },
+    { code: "en-GB", label: "English (UK)" },
+    { code: "ja", label: "Japanese" },
+    { code: "ko", label: "Korean" },
+    { code: "zh-Hans", label: "Chinese (Simplified)" },
+    { code: "zh-Hant", label: "Chinese (Traditional)" },
+    { code: "es", label: "Spanish" },
+    { code: "fr", label: "French" },
+    { code: "de", label: "German" },
+    { code: "it", label: "Italian" },
+    { code: "pt", label: "Portuguese" },
+    { code: "pt-BR", label: "Portuguese (Brazil)" },
+    { code: "id", label: "Indonesian" },
+    { code: "ms", label: "Malay" },
+    { code: "th", label: "Thai" },
+    { code: "vi", label: "Vietnamese" },
+    { code: "ar", label: "Arabic" },
+    { code: "hi", label: "Hindi" },
+    { code: "ru", label: "Russian" },
+    { code: "nl", label: "Dutch" },
+    { code: "pl", label: "Polish" },
+    { code: "sv", label: "Swedish" },
+    { code: "tr", label: "Turkish" }
+]
+
 export const DEFAULT_TTLM_OPTIONS: TtmlExportOptions = {
     profile: "ttml1",
     extension: "ttml",
